@@ -1,0 +1,8 @@
+node_modules/
+dist/
+bin/
+artifacts/
+out/
+*.vsix
+.vscode-test/
+test-bin/

@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: jdx/mise-action@v5.6.2
+      - name: Install xvfb for VS Code extension-host smoke test
+        run: |
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb
+          fi
+      - name: Install dependencies and run extension unit tests and build
+        run: |
+          npm ci
+          npm test
+      - name: Download test server binaries
+        run: npm run download:test-servers
+      - name: VS Code extension-host smoke test
+        run: xvfb-run -a npm run test:integration
+      - name: VSIX packaging smoke (linux-x64)
+        run: |
+          npm run package:targets -- --targets linux-x64 --out-dir artifacts
+          npm run package:verify -- --targets linux-x64 --out-dir artifacts

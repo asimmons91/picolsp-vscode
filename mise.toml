@@ -1,0 +1,18 @@
+[tools]
+node = "24.24.0"
+
+[tasks.test]
+description = "Typecheck, build, and run unit tests"
+run = "npm test"
+
+[tasks.download-test-servers]
+description = "Download released PicoLSP server binaries for integration tests"
+run = "npm run download:test-servers"
+
+[tasks.integration]
+description = "Run the extension-host smoke test"
+run = "npm run test:integration"
+
+[tasks.package]
+description = "Package and verify all VSIX targets"
+run = "npm run package:targets && npm run package:verify"
