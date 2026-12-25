@@ -442,6 +442,132 @@ async function run() {
     .getConfiguration("picolsp")
     .update("smartEnter.enabled", undefined, vscode.ConfigurationTarget.Workspace);
 
+  // Server helper responses/fallbacks at the command level using a temporary
+  // override of the running client's sendRequest and editing capability.
+  const client = api.client;
+  assert(client && client.initializeResult, "client initializeResult missing");
+  const caps = client.initializeResult.capabilities;
+  let experimental = caps.experimental;
+  if (typeof experimental === "string") {
+    experimental = JSON.parse(experimental);
+    caps.experimental = experimental;
+  }
+  if (!experimental || typeof experimental !== "object") {
+    experimental = {};
+    caps.experimental = experimental;
+  }
+  if (!experimental.picolsp || typeof experimental.picolsp !== "object") {
+    experimental.picolsp = {};
+  }
+  const originalEditingCapability = experimental.picolsp.editing;
+  experimental.picolsp.editing = { versions: [1] };
+  assert.strictEqual(api.manager.supportsEditing, true, "editing capability injection failed");
+  const originalSendRequest = client.sendRequest;
+  const setSmartText = async (text, line = 0, character = text.length) => {
+    await smartEditor.edit((edit) => {
+      const fullRange = new vscode.Range(
+        smartEditor.document.positionAt(0),
+        smartEditor.document.positionAt(smartEditor.document.getText().length),
+      );
+      edit.replace(fullRange, text);
+    });
+    smartEditor.selection = new vscode.Selection(line, character, line, character);
+  };
+  const helperScenarios = [
+    { name: "pass", response: { protocolVersion: 1, status: "pass" }, expect: "no-end" },
+    { name: "malformed", response: { protocolVersion: 99, status: "apply" }, expect: "local-end" },
+    { name: "error", error: new Error("mock helper failure"), expect: "local-end" },
+    { name: "timeout", hang: true, expect: "local-end" },
+    {
+      name: "apply",
+      response: {
+        protocolVersion: 1,
+        status: "apply",
+        edits: [
+          {
+            range: {
+              start: { line: 0, character: 9 },
+              end: { line: 0, character: 9 },
+            },
+            newText: "\n    \nend",
+          },
+        ],
+        cursor: { line: 1, character: 4 },
+      },
+      expect: "server-apply",
+    },
+  ];
+  for (const scenario of helperScenarios) {
+    client.sendRequest = async (method, ...args) => {
+      if (method !== "picolsp/enter") {
+        return originalSendRequest.call(client, method, ...args);
+      }
+      if (scenario.hang) {
+        return new Promise(() => {});
+      }
+      if (scenario.error) {
+        throw scenario.error;
+      }
+      return scenario.response;
+    };
+    await setSmartText("if x then");
+    await vscode.commands.executeCommand("picolsp.smartEnter");
+    if (scenario.expect === "no-end") {
+      assert(
+        !smartEditor.document.getText().includes("end"),
+        `helper ${scenario.name}: authoritative pass inserted end`,
+      );
+      assert(smartEditor.document.getText().startsWith("if x then\n"));
+    } else if (scenario.expect === "server-apply") {
+      assert.strictEqual(
+        smartEditor.document.getText(),
+        "if x then\n    \nend",
+        `helper ${scenario.name}: server apply result`,
+      );
+      assert.strictEqual(smartEditor.selection.active.line, 1);
+      assert.strictEqual(smartEditor.selection.active.character, 4);
+    } else {
+      assert(
+        smartEditor.document.getText().includes("end"),
+        `helper ${scenario.name}: local fallback did not insert end`,
+      );
+    }
+  }
+  // Stale response: document changes while the helper request is in flight.
+  client.sendRequest = async (method, ...args) => {
+    if (method !== "picolsp/enter") {
+      return originalSendRequest.call(client, method, ...args);
+    }
+    await setSmartText("while x do", 0, 10);
+    return {
+      protocolVersion: 1,
+      status: "apply",
+      edits: [
+        {
+          range: {
+            start: { line: 0, character: 9 },
+            end: { line: 0, character: 9 },
+          },
+          newText: "\n  \nend",
+        },
+      ],
+      cursor: { line: 1, character: 2 },
+    };
+  };
+  await setSmartText("if x then");
+  await vscode.commands.executeCommand("picolsp.smartEnter");
+  assert(
+    smartEditor.document.getText().includes("while x do\n") &&
+      smartEditor.document.getText().includes("end"),
+    "stale helper response did not fall back to local classifier",
+  );
+  client.sendRequest = originalSendRequest;
+  if (originalEditingCapability === undefined) {
+    delete experimental.picolsp.editing;
+  } else {
+    experimental.picolsp.editing = originalEditingCapability;
+  }
+
   // Plain Lua buffers are excluded even if the command is invoked directly.
   const plainSmartPath = path.join(workspace, "plain-smart.lua");
   fs.writeFileSync(plainSmartPath, "if (x) y = 1");
