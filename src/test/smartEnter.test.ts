@@ -122,6 +122,23 @@ describe("smart enter classifier fixtures", () => {
       ["c", "\n"],
       ["d", ""],
     ]);
+    const bomPlan = planSmartEnter("\uFEFFif x then\n", false, 0, 10, {
+      tabSize: 2,
+      insertSpaces: true,
+    });
+    expect(bomPlan).toEqual({
+      status: "apply",
+      edits: [
+        {
+          range: { start: { line: 0, character: 10 }, end: { line: 0, character: 10 } },
+          newText: "\n  \nend",
+        },
+      ],
+      cursor: { line: 1, character: 2 },
+    });
+    expect(indentAfterLine("\uFEFFif x then\n", false, 0, { tabSize: 2, insertSpaces: true })).toBe(
+      "  ",
+    );
     for (const text of ["", "if (", "--[[\nif x then", "local s = [[\nif x then]]", "\u00e9if x then\u{1f600}"]) {
       const lines = splitLines(text);
       for (let line = 0; line < lines.length; line += 1) {

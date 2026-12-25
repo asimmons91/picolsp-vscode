@@ -218,7 +218,10 @@ function analyze(lines: string[], isCart: boolean): Analyzed {
   let longClose: string | undefined;
 
   for (let li = 0; li < lines.length; li += 1) {
-    const line = lines[li];
+    let line = lines[li];
+    if (li === 0 && line.startsWith("\uFEFF")) {
+      line = line.slice(1);
+    }
     if (isCart) {
       const section = isSectionDelimiter(line);
       if (section) {
@@ -496,7 +499,8 @@ function classifyTokens(tokens: Token[], base: string, options: SmartEnterOption
 }
 
 function baseIndent(line: string): string {
-  const match = /^[ \t]*/.exec(line);
+  const stripped = line.startsWith("\uFEFF") ? line.slice(1) : line;
+  const match = /^[ \t]*/.exec(stripped);
   return match ? match[0] : "";
 }
 
