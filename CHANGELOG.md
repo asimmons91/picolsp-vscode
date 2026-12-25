@@ -8,6 +8,18 @@ for `1.0.0`.
 
 ## [Unreleased]
 
+- Added Phase 11 smart Enter and PICO-8-aware indentation for `pico8` and
+  `pico8-lua`: `picolsp.smartEnter.enabled` (default true), the
+  `picolsp.smartEnter` command and guarded Enter keybinding, matching
+  `end`/`until` insertion for standard block openers, clause indentation,
+  shorthand `if`/`while` same-indent/no-`end` behavior, atomic undo/cursor
+  handling, tightened language-configuration fallback rules, and a local
+  classifier fallback with plain-Lua exclusion.
+- Advertise the optional `picolsp.editing` capability and use the server's
+  `picolsp/enter` helper when negotiated, validating responses and silently
+  falling back to the local classifier for older servers, errors, timeouts,
+  stale versions, malformed responses, or authoritative pass.
+
 ## [0.5.0] - 2026-12-24
 
 - Extracted the extension into the standalone `asimmons91/picolsp-vscode`

@@ -56,15 +56,19 @@ a clear version message (see [Version compatibility](#version-compatibility)).
 
 ## Settings
 
-All settings are `scope: "resource"` and map to the server's `picolsp`
-configuration section. `.picolsp.json` remains the repo-shared configuration
-read by the server and is not duplicated in the settings UI.
+Server settings are `scope: "resource"` and map to the server's `picolsp`
+configuration section; extension-only client settings (`picolsp.binaryPath`,
+`picolsp.files.attachToLua`, `picolsp.smartEnter.enabled`,
+`picolsp.trace.server`) are `scope: "window"`. `.picolsp.json` remains the
+repo-shared configuration read by the server and is not duplicated in the
+settings UI.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `picolsp.binaryPath` | string | `""` | Extension-only; overrides bundled binary. |
 | `picolsp.files.standaloneLuaGlobs` | string[] | `[]` | Server setting. |
 | `picolsp.files.attachToLua` | boolean | `true` | Extension-only; attach plain Lua in Pico-8 project windows. |
+| `picolsp.smartEnter.enabled` | boolean | `true` | Extension-only; enable PICO-8 smart Enter for `pico8`/`pico8-lua`. |
 | `picolsp.workspace.exclude` | string[] | `[]` | Server setting. |
 | `picolsp.metaFiles` | string[] | `[]` | Server setting. |
 | `picolsp.budget.warningThreshold` | integer 1–100 | `90` | Server setting. |
@@ -86,8 +90,9 @@ read by the server and is not duplicated in the settings UI.
 | `picolsp.experimental.budgetNotifications` | boolean | `true` | Custom budget protocol toggle; false omits the client capability and uses standard LSP only. |
 | `picolsp.trace.server` | off/messages/verbose | `off` | Standard language-client tracing in the `PicoLSP` output channel. |
 
-`picolsp.binaryPath` and `picolsp.files.attachToLua` are extension-only and
-are never sent to the server. Settings are pulled by the server through
+`picolsp.binaryPath`, `picolsp.files.attachToLua`,
+`picolsp.smartEnter.enabled`, and `picolsp.trace.server` are extension-only
+and are never sent to the server. Settings are pulled by the server through
 `workspace/configuration`; the extension returns only explicitly configured
 server settings (leaving unset keys to `.picolsp.json` under the server's
 defaults < file < editor-settings precedence) and excludes extension-only
@@ -160,10 +165,48 @@ configuration section; only explicitly configured values override
 precedence. Changes apply through normal configuration refresh without
 restarting the language server.
 
+## Smart Enter and PICO-8 indentation
+
+With `picolsp.smartEnter.enabled = true` (default), pressing Enter in a
+`pico8` or `pico8-lua` editor runs the `picolsp.smartEnter` command via a
+contributed keybinding (guarded for editor focus, read-only editors,
+selections, suggestions, snippets, rename input, parameter hints, and the
+setting). Plain `lua` editors are not affected.
+
+- Standard block openers (`function`, `if ... then`/`if ... do`, `for`,
+  `while`, standalone `do`) insert an indented body line plus matching `end`;
+  `repeat` inserts an indented body and `until`. `elseif`/`else` clauses indent
+  their body without adding a duplicate closer; standard openers with an
+  inline body only add the indented line.
+- PICO-8 shorthand `if (cond) stmt` / `while (cond) stmt` lines remain
+  single-line constructs: Enter keeps the same indentation and never inserts
+  `end` or increases indentation. `then`/`do` inside strings/comments is
+  ignored, and `if (x)` without a body or `then`/`do` is not converted.
+- The edit is one undo step, uses the editor's `tabSize`/`insertSpaces`
+  settings, preserves line endings, and places the cursor at the end of the
+  body indentation. Completion suggestions, snippets, non-empty selections,
+  multi-cursors, mid-line cursors, cart headers/non-code sections, `#include`
+  lines, `-->8` markers, and multi-line long strings/comments fall back to
+  normal newline behavior.
+- The language client advertises the optional `picolsp.editing` capability
+  independently of the budget protocol. When the server advertises
+  `picolsp/enter`, the command validates the response (protocol version,
+  status, edit ordering/ranges, post-edit cursor, document version/cursor
+  unchanged), applies it atomically, and uses normal Enter for a valid
+  `status: "pass"`. Missing capability, older servers, request errors/timeouts
+  (100 ms), stale document versions, or malformed responses silently fall back
+  to the local classifier; no per-Enter error notification is shown.
+- `picolsp.smartEnter.enabled = false` disables the command keybinding and
+  uses normal Enter. Toggling the setting does not restart the language server.
+- `language-configuration.json` indentation rules are a best-effort fallback
+  only; `onEnterRules`/`appendText` cannot place the cursor before `end`.
+
 ## Commands, status bar, breakdown, and logs
 
-No default keybindings are installed.
+The only default keybinding is `enter` → `picolsp.smartEnter` for
+`pico8`/`pico8-lua` when `picolsp.smartEnter.enabled` is true.
 
+- `picolsp.smartEnter` — PicoLSP: Smart Enter
 - `picolsp.restartServer` — PicoLSP: Restart Language Server
 - `picolsp.showLogs` — PicoLSP: Show Logs
 - `picolsp.showBudgetBreakdown` — PicoLSP: Show Budget Breakdown
@@ -213,7 +256,9 @@ budget protocol versions `[1]`. On initialize it inspects
 - Older server or no common protocol version: clear error naming extension
   version, required minimum server version, and detected version, with
   upgrade instructions. Custom budget features are disabled; standard LSP
-  features stay enabled if initialization succeeded.
+  features stay enabled if initialization succeeded. Older servers without
+  `picolsp.editing` use the local smart-Enter fallback silently without a
+  compatibility warning.
 - Newer server: allowed, negotiated by capabilities.
 - Missing/unparseable `serverInfo.version`: warn once and proceed cautiously,
   enabling custom features only if capabilities negotiate.

@@ -61,6 +61,7 @@ export type TraceLevel = "off" | "messages" | "verbose";
 export interface NormalizedExtensionConfig {
   binaryPath: string;
   attachToLua: boolean;
+  smartEnter: boolean;
   trace: TraceLevel;
   server: PicoLspServerSettings;
 }
@@ -68,6 +69,7 @@ export interface NormalizedExtensionConfig {
 export interface RawPicoLspConfig {
   binaryPath?: unknown;
   files?: { standaloneLuaGlobs?: unknown; attachToLua?: unknown };
+  smartEnter?: { enabled?: unknown };
   workspace?: { exclude?: unknown };
   metaFiles?: unknown;
   budget?: { warningThreshold?: unknown; warnings?: unknown; codeLens?: unknown };
@@ -204,6 +206,7 @@ export function defaultConfig(): NormalizedExtensionConfig {
   return {
     binaryPath: "",
     attachToLua: true,
+    smartEnter: true,
     trace: "off",
     server: {
       files: { standaloneLuaGlobs: [] },
@@ -229,6 +232,7 @@ export function readSettingsFromGetter(
       standaloneLuaGlobs: get("files.standaloneLuaGlobs", []),
       attachToLua: get("files.attachToLua", true),
     },
+    smartEnter: { enabled: get("smartEnter.enabled", true) },
     workspace: { exclude: get("workspace.exclude", []) },
     metaFiles: get("metaFiles", []),
     budget: {
@@ -272,9 +276,11 @@ export function normalizeConfig(raw: RawPicoLspConfig | undefined): NormalizedEx
   const lint = raw.lint ?? {};
   const experimental = raw.experimental ?? {};
   const trace = raw.trace ?? {};
+  const smartEnter = raw.smartEnter ?? {};
   return {
     binaryPath,
     attachToLua: boolValue(files.attachToLua, true),
+    smartEnter: boolValue(smartEnter.enabled, true),
     trace: traceValue(trace.server),
     server: {
       files: { standaloneLuaGlobs: stringArray(files.standaloneLuaGlobs, []) },
@@ -320,7 +326,8 @@ export function normalizeConfig(raw: RawPicoLspConfig | undefined): NormalizedEx
 }
 
 /** Map flattened picolsp.* settings to the server `picolsp` config section.
- * Extension-only keys (binaryPath, files.attachToLua, trace.server) are omitted.
+ * Extension-only keys (binaryPath, files.attachToLua, smartEnter.enabled,
+ * trace.server) are omitted.
  */
 export function mapServerSettings(raw: RawPicoLspConfig | NormalizedExtensionConfig): PicoLspServerSettings {
   if ("server" in raw && raw.server && typeof raw.server === "object") {
@@ -494,6 +501,41 @@ export function readServerSettingsOverrides(
 
 export function budgetProtocolEnabled(config: NormalizedExtensionConfig): boolean {
   return config.server.experimental.budgetNotifications;
+}
+
+export const SUPPORTED_EDITING_PROTOCOL_VERSIONS = [1];
+
+export function serverEditingProtocolVersions(experimental: unknown): number[] | undefined {
+  if (!experimental || typeof experimental !== "object") {
+    return undefined;
+  }
+  const pico = (experimental as Record<string, unknown>).picolsp;
+  if (!pico || typeof pico !== "object") {
+    return undefined;
+  }
+  const editing = (pico as Record<string, unknown>).editing;
+  if (!editing || typeof editing !== "object") {
+    return undefined;
+  }
+  const versions = (editing as Record<string, unknown>).versions;
+  if (!Array.isArray(versions) || versions.length === 0) {
+    return undefined;
+  }
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const value of versions) {
+    if (typeof value !== "number" || !Number.isInteger(value) || value <= 0 || seen.has(value)) {
+      return undefined;
+    }
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+}
+
+export function supportsEditingProtocol(experimental: unknown): boolean {
+  const versions = serverEditingProtocolVersions(experimental);
+  return versions !== undefined && versions.some((v) => SUPPORTED_EDITING_PROTOCOL_VERSIONS.includes(v));
 }
 
 // --- SemVer helpers (shared behavior with the Neovim plugin) ---

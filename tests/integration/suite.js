@@ -370,6 +370,89 @@ async function run() {
     .getConfiguration("editor")
     .update("formatOnSave", undefined, vscode.ConfigurationTarget.Workspace);
 
+  // Smart Enter command/keybinding local fallback behavior.
+  const smartPath = path.join(workspace, "smart.lua");
+  fs.writeFileSync(smartPath, "");
+  const smartDoc = await vscode.workspace.openTextDocument(vscode.Uri.file(smartPath));
+  const smartEditor = await vscode.window.showTextDocument(smartDoc);
+  await vscode.commands.executeCommand("picolsp.enableForCurrentFile");
+  await waitFor("smart enter fixture language mode", async () => {
+    return smartEditor.document.languageId === "pico8-lua";
+  });
+  await smartEditor.edit((edit) => {
+    const fullRange = new vscode.Range(
+      smartEditor.document.positionAt(0),
+      smartEditor.document.positionAt(smartEditor.document.getText().length),
+    );
+    edit.replace(fullRange, "function f()\n");
+  });
+  smartEditor.selection = new vscode.Selection(0, 12, 0, 12);
+  await vscode.commands.executeCommand("picolsp.smartEnter");
+  assert.strictEqual(smartEditor.document.getText(), "function f()\n    \nend\n");
+  assert.strictEqual(smartEditor.selection.active.line, 1);
+  assert.strictEqual(smartEditor.selection.active.character, 4);
+  await vscode.commands.executeCommand("undo");
+  assert.strictEqual(smartEditor.document.getText(), "function f()\n");
+
+  await smartEditor.edit((edit) => {
+    const fullRange = new vscode.Range(
+      smartEditor.document.positionAt(0),
+      smartEditor.document.positionAt(smartEditor.document.getText().length),
+    );
+    edit.replace(fullRange, "function f()\n  if (x) y = 1\nend\n");
+  });
+  smartEditor.selection = new vscode.Selection(1, 16, 1, 16);
+  await vscode.commands.executeCommand("picolsp.smartEnter");
+  assert.strictEqual(smartEditor.document.getText(), "function f()\n  if (x) y = 1\n  \nend\n");
+  assert.strictEqual(smartEditor.selection.active.line, 2);
+  assert.strictEqual(smartEditor.selection.active.character, 2);
+
+  // Mid-line cursor falls back to normal newline.
+  await smartEditor.edit((edit) => {
+    const fullRange = new vscode.Range(
+      smartEditor.document.positionAt(0),
+      smartEditor.document.positionAt(smartEditor.document.getText().length),
+    );
+    edit.replace(fullRange, "if x then");
+  });
+  smartEditor.selection = new vscode.Selection(0, 3, 0, 3);
+  await vscode.commands.executeCommand("picolsp.smartEnter");
+  assert.strictEqual(smartEditor.document.getText(), "if \nx then");
+
+  // Disabling smart enter falls back to normal Enter without inserting end.
+  await vscode.workspace
+    .getConfiguration("picolsp")
+    .update("smartEnter.enabled", false, vscode.ConfigurationTarget.Workspace);
+  await waitFor("smart enter setting disabled", async () => {
+    return vscode.workspace.getConfiguration("picolsp", smartDoc.uri).get("smartEnter.enabled") === false;
+  });
+  await smartEditor.edit((edit) => {
+    const fullRange = new vscode.Range(
+      smartEditor.document.positionAt(0),
+      smartEditor.document.positionAt(smartEditor.document.getText().length),
+    );
+    edit.replace(fullRange, "if x then");
+  });
+  smartEditor.selection = new vscode.Selection(0, 9, 0, 9);
+  await vscode.commands.executeCommand("picolsp.smartEnter");
+  assert(!smartEditor.document.getText().includes("end"), "disabled smart enter inserted end");
+  assert(smartEditor.document.getText().startsWith("if x then\n"));
+  assert.strictEqual(smartEditor.selection.active.line, 1);
+  await vscode.workspace
+    .getConfiguration("picolsp")
+    .update("smartEnter.enabled", undefined, vscode.ConfigurationTarget.Workspace);
+
+  // Plain Lua buffers are excluded even if the command is invoked directly.
+  const plainSmartPath = path.join(workspace, "plain-smart.lua");
+  fs.writeFileSync(plainSmartPath, "if (x) y = 1");
+  const plainSmartDoc = await vscode.workspace.openTextDocument(vscode.Uri.file(plainSmartPath));
+  const plainSmartEditor = await vscode.window.showTextDocument(plainSmartDoc);
+  assert.strictEqual(plainSmartEditor.document.languageId, "lua");
+  plainSmartEditor.selection = new vscode.Selection(0, 12, 0, 12);
+  await vscode.commands.executeCommand("picolsp.smartEnter");
+  assert(!plainSmartDoc.getText().includes("end"), "plain lua smart enter inserted end");
+  assert(plainSmartDoc.getText().startsWith("if (x) y = 1\n"));
+
   // Restart command recreates the client and snapshots still arrive.
   await vscode.commands.executeCommand("picolsp.restartServer");
   await waitFor("client restarted with snapshots", async () => {

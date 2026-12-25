@@ -78,7 +78,7 @@
     ]
   ],
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*(?:function\\b|if\\b.*then\\b|for\\b.*\\bdo\\b|while\\b.*\\bdo\\b|repeat\\b|else\\b|elseif\\b.*then\\b|do\\b)|[\\{\\(\\[]\\s*$",
+    "increaseIndentPattern": "^\\s*(?:(?:local\\s+)?function\\b(?:(?!--).)*\\)\\s*(?:--.*)?$|if\\b(?:(?!--).)*\\b(?:then|do)\\s*(?:--.*)?$|for\\b(?:(?!--).)*\\bdo\\s*(?:--.*)?$|while\\b(?:(?!--).)*\\bdo\\s*(?:--.*)?$|elseif\\b(?:(?!--).)*\\b(?:then|do)\\s*(?:--.*)?$|else\\b\\s*(?:--.*)?$|repeat\\b\\s*(?:--.*)?$|do\\b\\s*(?:--.*)?$)|[\\{\\(\\[]\\s*$",
     "decreaseIndentPattern": "^\\s*(?:end\\b|until\\b|else\\b|elseif\\b|[\\}\\)\\]])"
   },
   "folding": {

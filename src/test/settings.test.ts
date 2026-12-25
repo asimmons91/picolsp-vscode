@@ -14,7 +14,10 @@ import {
   explicitConfigValue,
   readServerSettingsOverrides,
   readSettingsFromGetter,
+  serverEditingProtocolVersions,
   SUPPORTED_BUDGET_PROTOCOL_VERSIONS,
+  SUPPORTED_EDITING_PROTOCOL_VERSIONS,
+  supportsEditingProtocol,
   versionAtLeast,
 } from "../settings";
 
@@ -27,6 +30,7 @@ describe("settings mapping", () => {
     const properties = manifest.contributes.configuration.properties;
     expect(properties["picolsp.binaryPath"].scope).toBe("window");
     expect(properties["picolsp.files.attachToLua"].scope).toBe("window");
+    expect(properties["picolsp.smartEnter.enabled"].scope).toBe("window");
     expect(properties["picolsp.experimental.budgetNotifications"].scope).toBe("window");
     expect(properties["picolsp.trace.server"].scope).toBe("window");
     expect(properties["picolsp.budget.warningThreshold"].scope).toBe("resource");
@@ -39,6 +43,7 @@ describe("settings mapping", () => {
       binaryPath: "/opt/picolsp",
       "files.standaloneLuaGlobs": ["*.lua"],
       "files.attachToLua": false,
+      "smartEnter.enabled": false,
       "workspace.exclude": ["vendor/**"],
       metaFiles: ["meta/*.lua"],
       "budget.warningThreshold": 80,
@@ -65,6 +70,7 @@ describe("settings mapping", () => {
     );
     expect(config.binaryPath).toBe("/opt/picolsp");
     expect(config.attachToLua).toBe(false);
+    expect(config.smartEnter).toBe(false);
     expect(config.trace).toBe("verbose");
     expect(config.server).toEqual({
       files: { standaloneLuaGlobs: ["*.lua"] },
@@ -90,6 +96,7 @@ describe("settings mapping", () => {
     expect(mapped).toEqual(config.server);
     expect("binaryPath" in (mapped as object)).toBe(false);
     expect("attachToLua" in (mapped.files as object)).toBe(false);
+    expect("smartEnter" in (mapped as object)).toBe(false);
     expect("trace" in (mapped as object)).toBe(false);
   });
 
@@ -117,6 +124,7 @@ describe("settings mapping", () => {
       "experimental.budgetNotifications": { defaultValue: true, workspaceValue: false },
       "binaryPath": { defaultValue: "", workspaceValue: "/opt/picolsp" },
       "files.attachToLua": { defaultValue: true, workspaceValue: false },
+      "smartEnter.enabled": { defaultValue: true, workspaceValue: false },
       "trace.server": { defaultValue: "off", workspaceValue: "verbose" },
       "inlayHints.types": { defaultValue: true },
     };
@@ -143,6 +151,7 @@ describe("settings mapping", () => {
 
   it("falls back to defaults for missing or invalid values", () => {
     const defaults = defaultConfig();
+    expect(defaults.smartEnter).toBe(true);
     expect(defaults.server.budget.warningThreshold).toBe(90);
     expect(defaults.server.formatter).toEqual({
       columnWidth: 80,
@@ -159,6 +168,7 @@ describe("settings mapping", () => {
     const bad = normalizeConfig({
       binaryPath: 42,
       files: { standaloneLuaGlobs: "nope", attachToLua: "yes" },
+      smartEnter: { enabled: "no" },
       workspace: { exclude: [1, "ok"] },
       metaFiles: [true, "m.lua"],
       budget: { warningThreshold: 0, warnings: "no", codeLens: 1 },
@@ -180,6 +190,7 @@ describe("settings mapping", () => {
     });
     expect(bad.binaryPath).toBe("");
     expect(bad.attachToLua).toBe(true);
+    expect(bad.smartEnter).toBe(true);
     expect(bad.trace).toBe("off");
     expect(bad.server.files.standaloneLuaGlobs).toEqual([]);
     expect(bad.server.workspace.exclude).toEqual(["ok"]);
@@ -197,6 +208,52 @@ describe("settings mapping", () => {
     expect(normalizeConfig({ budget: { warningThreshold: 101 } }).server.budget.warningThreshold).toBe(90);
     expect(normalizeConfig({ budget: { warningThreshold: 1 } }).server.budget.warningThreshold).toBe(1);
     expect(normalizeConfig({ budget: { warningThreshold: 100 } }).server.budget.warningThreshold).toBe(100);
+    expect(normalizeConfig({ smartEnter: { enabled: false } }).smartEnter).toBe(false);
+  });
+
+  it("parses optional editing protocol capabilities independently", () => {
+    expect(SUPPORTED_EDITING_PROTOCOL_VERSIONS).toEqual([1]);
+    expect(serverEditingProtocolVersions({ picolsp: { editing: { versions: [1] } } })).toEqual([1]);
+    expect(serverEditingProtocolVersions({ picolsp: { editing: { versions: [2, 1] } } })).toEqual([2, 1]);
+    expect(serverEditingProtocolVersions({ picolsp: { editing: { versions: [1, 1] } } })).toBeUndefined();
+    expect(serverEditingProtocolVersions({ picolsp: { editing: { versions: [0] } } })).toBeUndefined();
+    expect(serverEditingProtocolVersions({ picolsp: { editing: { versions: [] } } })).toBeUndefined();
+    expect(serverEditingProtocolVersions({ picolsp: { editing: { versions: ["1"] } } })).toBeUndefined();
+    expect(serverEditingProtocolVersions({ picolsp: { editing: { versions: [1.5] } } })).toBeUndefined();
+    expect(serverEditingProtocolVersions(undefined)).toBeUndefined();
+    expect(supportsEditingProtocol({ picolsp: { editing: { versions: [1] } } })).toBe(true);
+    expect(supportsEditingProtocol({ picolsp: { budget: { versions: [1] } } })).toBe(false);
+    expect(supportsEditingProtocol({ picolsp: { editing: { versions: [2] } } })).toBe(false);
+  });
+
+  it("contributes the smart enter command, keybinding, and language config fallback", () => {
+    const manifestPath = path.resolve(__dirname, "../../package.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
+      contributes: {
+        commands: Array<{ command: string }>;
+        keybindings: Array<{ command: string; key: string; when: string }>;
+      };
+    };
+    expect(manifest.contributes.commands.some((c) => c.command === "picolsp.smartEnter")).toBe(true);
+    const binding = manifest.contributes.keybindings.find((k) => k.command === "picolsp.smartEnter");
+    expect(binding?.key).toBe("enter");
+    expect(binding?.when).toContain("editorLangId == pico8");
+    expect(binding?.when).toContain("config.picolsp.smartEnter.enabled");
+    expect(binding?.when).toContain("!editorHasSelection");
+    const langPath = path.resolve(__dirname, "../../language-configuration.json");
+    const lang = JSON.parse(fs.readFileSync(langPath, "utf8")) as {
+      indentationRules: { increaseIndentPattern: string; decreaseIndentPattern: string };
+    };
+    const increase = new RegExp(lang.indentationRules.increaseIndentPattern);
+    const decrease = new RegExp(lang.indentationRules.decreaseIndentPattern);
+    expect(increase.test("if x then")).toBe(true);
+    expect(increase.test("if (x) do -- check")).toBe(true);
+    expect(increase.test("if (x) print(\"then\")")).toBe(false);
+    expect(increase.test("if (x) y = 1 -- then")).toBe(false);
+    expect(increase.test("while (x) y = 1")).toBe(false);
+    expect(increase.test("while (x) do")).toBe(true);
+    expect(decrease.test("end")).toBe(true);
+    expect(decrease.test("elseif y then")).toBe(true);
   });
 });
 
