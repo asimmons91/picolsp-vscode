@@ -23,6 +23,7 @@ import {
   readServerSettingsOverrides,
   readSettingsFromGetter,
   ServerSettingsOverrides,
+  supportsEditingProtocol,
   SUPPORTED_BUDGET_PROTOCOL_VERSIONS,
   TARGET_PICO8_VERSION,
 } from "./settings";
@@ -117,6 +118,14 @@ export class PicolspClientManager {
 
   get running(): boolean {
     return this.client?.state === State.Running;
+  }
+
+  get supportsEditing(): boolean {
+    if (!this.running) {
+      return false;
+    }
+    const init = this.client?.initializeResult as InitializeResult | undefined;
+    return supportsEditingProtocol(init?.capabilities?.experimental);
   }
 
   private logInfo(message: string): void {

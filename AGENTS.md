@@ -9,7 +9,8 @@
   bar item and Markdown breakdown.
 - Layout: `src/` (`extension.ts` activation/commands/status bar,
   `client.ts` language-client lifecycle/negotiation/settings middleware,
-  `settings.ts` defaults/validation/version constants, `binary.ts`
+  `settings.ts` defaults/validation/version constants, `smartEnter.ts` local
+  PICO-8 Enter classifier/response validation, `binary.ts`
   bundled/binaryPath resolution/version checks, `status.ts` snapshot store and
   compact status text, `breakdown.ts` Markdown rendering), `src/test/` (vitest
   unit tests), `tests/integration/` (VS Code extension-host smoke test),
@@ -108,8 +109,9 @@
 - **Settings/config contract:** keep `package.json` `configuration` schemas,
   defaults, and scopes aligned with `README.md` and `src/settings.ts`
   validation. Extension-only keys (`picolsp.binaryPath`,
-  `picolsp.files.attachToLua`, `picolsp.trace.server`) are never sent to the
-  server as server settings; `workspace/configuration` returns only explicitly
+  `picolsp.files.attachToLua`, `picolsp.smartEnter.enabled`,
+  `picolsp.trace.server`) are never sent to the server as server settings;
+  `workspace/configuration` returns only explicitly
   configured server values so `.picolsp.json` remains the repo-shared config
   and precedence remains built-in defaults < `.picolsp.json` < editor/user
   settings. Include `picolsp.experimental.budgetNotifications` in budget
@@ -119,11 +121,15 @@
   `picolsp.files.attachToLua` in Pico-8 marker workspaces and the server
   remains inert outside PICO-8 contexts. Keep lint/formatting workflows on
   standard LSP and built-in VS Code commands/settings: no extension-owned
-  save listener, lint/format commands, or default keybindings beyond
-  contributed commands. Contributed language-scoped
-  `editor.codeActionsOnSave` defaults enable `source.fixAll.picolsp`
-  (`"explicit"`) for `[pico8]`/`[pico8-lua]`; `editor.formatOnSave` stays
-  opt-in and its failure behavior follows VS Code.
+  save listener or lint/format commands. The Phase 11 `picolsp.smartEnter`
+  command and guarded `enter` keybinding for `pico8`/`pico8-lua` are the
+  explicit default-keybinding exception; keep its local classifier as the
+  baseline/fallback for the optional capability-negotiated `picolsp/enter`
+  helper, validate helper responses before applying, and never affect plain
+  `lua` buffers. Contributed language-scoped `editor.codeActionsOnSave`
+  defaults enable `source.fixAll.picolsp` (`"explicit"`) for
+  `[pico8]`/`[pico8-lua]`; `editor.formatOnSave` stays opt-in and its failure
+  behavior follows VS Code.
 - **No non-code edits:** cart headers, section delimiters, non-code sections,
   `-->8` marker text, and `#include` directives are never edited; preserve
   bytes outside Lua code regions and line endings handled by the server.

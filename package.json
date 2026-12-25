@@ -114,6 +114,17 @@
       {
         "command": "picolsp.enableForCurrentFile",
         "title": "Pico-8: Enable for this Lua File"
+      },
+      {
+        "command": "picolsp.smartEnter",
+        "title": "PicoLSP: Smart Enter"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "picolsp.smartEnter",
+        "key": "enter",
+        "when": "(editorLangId == pico8 || editorLangId == pico8-lua) && editorTextFocus && !editorReadonly && !editorHasSelection && !suggestWidgetVisible && !inSnippetMode && !renameInputVisible && !parameterHintsVisible && config.picolsp.smartEnter.enabled"
       }
     ],
     "menus": {
@@ -163,6 +174,12 @@
           "default": true,
           "scope": "window",
           "description": "Attach the server to plain Lua buffers when the window contains Pico-8 project markers (.p8 or .picolsp.json). The server stays inert for unrelated .lua files."
+        },
+        "picolsp.smartEnter.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "description": "Enable PICO-8 smart Enter for pico8/pico8-lua: insert matching end/until for block openers and keep PICO-8 shorthand if/while lines at the same indentation."
         },
         "picolsp.workspace.exclude": {
           "type": "array",
