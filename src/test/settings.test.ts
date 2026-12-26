@@ -255,6 +255,100 @@ describe("settings mapping", () => {
     expect(decrease.test("end")).toBe(true);
     expect(decrease.test("elseif y then")).toBe(true);
   });
+
+  it("contributes language-scoped quick suggestions and a p8-* word pattern", () => {
+    const manifestPath = path.resolve(__dirname, "../../package.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
+      contributes: {
+        configurationDefaults?: Record<
+          string,
+          { "editor.codeActionsOnSave"?: Record<string, string>; "editor.quickSuggestions"?: Record<string, unknown> }
+        >;
+        configuration: { properties: Record<string, unknown> };
+        commands: Array<{ command: string }>;
+        keybindings: Array<{ command: string; key: string }>;
+        menus: Record<string, Array<{ command: string }>>;
+        snippets?: unknown;
+      };
+    };
+    const defaults = manifest.contributes.configurationDefaults;
+    expect(defaults).toBeDefined();
+    for (const language of ["[pico8]", "[pico8-lua]"]) {
+      const block = defaults?.[language];
+      expect(block?.["editor.codeActionsOnSave"]?.["source.fixAll.picolsp"]).toBe("explicit");
+      const quick = block?.["editor.quickSuggestions"];
+      expect(quick).toBeDefined();
+      for (const context of ["other", "comments", "strings"]) {
+        expect([true, "on"]).toContain(quick?.[context]);
+      }
+    }
+    expect(manifest.contributes.snippets).toBeUndefined();
+    expect(manifest.contributes.commands.map((command) => command.command)).toEqual([
+      "picolsp.restartServer",
+      "picolsp.showLogs",
+      "picolsp.showBudgetBreakdown",
+      "picolsp.showVersionInfo",
+      "picolsp.openDocumentation",
+      "picolsp.enableForCurrentFile",
+      "picolsp.smartEnter",
+    ]);
+    expect(manifest.contributes.keybindings).toHaveLength(1);
+    expect(manifest.contributes.keybindings[0]).toMatchObject({
+      command: "picolsp.smartEnter",
+      key: "enter",
+    });
+    expect(manifest.contributes.menus.commandPalette.map((item) => item.command)).toEqual([
+      "picolsp.enableForCurrentFile",
+      "picolsp.showBudgetBreakdown",
+    ]);
+    expect(manifest.contributes.menus["editor/context"].map((item) => item.command)).toEqual([
+      "picolsp.enableForCurrentFile",
+      "picolsp.showBudgetBreakdown",
+    ]);
+    expect(Object.keys(manifest.contributes.configuration.properties).sort()).toEqual([
+      "picolsp.binaryPath",
+      "picolsp.budget.codeLens",
+      "picolsp.budget.warningThreshold",
+      "picolsp.budget.warnings",
+      "picolsp.diagnostics.severities",
+      "picolsp.experimental.budgetNotifications",
+      "picolsp.files.attachToLua",
+      "picolsp.files.standaloneLuaGlobs",
+      "picolsp.formatter.blockNewlineGaps",
+      "picolsp.formatter.callParentheses",
+      "picolsp.formatter.collapseSimpleStatement",
+      "picolsp.formatter.columnWidth",
+      "picolsp.formatter.lineEndings",
+      "picolsp.formatter.quoteStyle",
+      "picolsp.formatter.sortRequires",
+      "picolsp.formatter.spaceAfterFunctionNames",
+      "picolsp.inlayHints.parameterNames",
+      "picolsp.inlayHints.types",
+      "picolsp.lint.options",
+      "picolsp.lint.preset",
+      "picolsp.metaFiles",
+      "picolsp.smartEnter.enabled",
+      "picolsp.trace.server",
+      "picolsp.workspace.exclude",
+    ]);
+
+    const langPath = path.resolve(__dirname, "../../language-configuration.json");
+    const lang = JSON.parse(fs.readFileSync(langPath, "utf8")) as { wordPattern: string };
+    const pattern = new RegExp(lang.wordPattern);
+    const anchored = new RegExp(`^(?:${lang.wordPattern})$`);
+    for (const alias of ["p8-", "p8-up", "p8-left", "p8-o", "p8-star-5p"]) {
+      expect(anchored.test(alias)).toBe(true);
+    }
+    for (const identifier of ["print", "local", "p8foo"]) {
+      expect(anchored.test(identifier)).toBe(true);
+    }
+    expect(anchored.test("a-b")).toBe(false);
+    expect(anchored.test("P8-up")).toBe(false);
+    const words = (text: string) => [...text.matchAll(new RegExp(pattern.source, "g"))].map((m) => m[0]);
+    expect(words("p8-up")).toEqual(["p8-up"]);
+    expect(words("a-b")).toEqual(["a", "b"]);
+    expect(words("P8-up")).toEqual(["P8", "up"]);
+  });
 });
 
 describe("version checks", () => {

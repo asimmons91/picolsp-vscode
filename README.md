@@ -201,6 +201,44 @@ setting). Plain `lua` editors are not affected.
 - `language-configuration.json` indentation rules are a best-effort fallback
   only; `onEnterRules`/`appendText` cannot place the cursor before `end`.
 
+## P8SCII glyph completion
+
+Newer PicoLSP servers provide standard LSP completion aliases for P8SCII glyphs:
+typing `p8-left`, `p8-up`, `p8-o`, `p8-x-key`, `p8-heart`, `p8-jelpi`, or
+another `p8-*` alias offers a completion item that inserts the canonical glyph
+(for example `p8-up` → `⬆️`). Accepting the item replaces the full alias.
+Aliases work in Lua code and inside strings/comments, and are not offered in
+cart headers/non-code sections, member context, numeric literals, `#include`
+lines, or `-->8` marker lines.
+
+- Language-scoped VS Code defaults enable quick suggestions for `pico8` and
+  `pico8-lua` in code, strings, and comments, so `p8-*` items can appear while
+  typing those contexts without manual invocation. **Ctrl+Space** remains
+  available if suggestions do not open automatically.
+- `p8-*` aliases are treated as single editor words for selection and
+  suggestion filtering; ordinary identifiers and `a-b` subtraction remain
+  unaffected.
+- To override or disable the quick-suggestion default, use a language-scoped
+  block, for example:
+
+  ```json
+  {
+    "[pico8]": {
+      "editor.quickSuggestions": {
+        "other": "on",
+        "comments": false,
+        "strings": false
+      }
+    }
+  }
+  ```
+
+- No new extension setting, command, keybinding, snippet contribution
+  (`contributes.snippets`), or snippet engine is added. Older servers simply
+  return no glyph items and cause no errors. Supporting servers also resolve
+  PICO-8's built-in button/Shift glyph constants (for example `btn(⬆️)`) without
+  `undefined-global`.
+
 ## Commands, status bar, breakdown, and logs
 
 The only default keybinding is `enter` → `picolsp.smartEnter` for
