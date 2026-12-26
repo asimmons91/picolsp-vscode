@@ -20,8 +20,8 @@
   CI/release workflows, Dependabot config, `.opencode/skills/code-review/SKILL.md`,
   and `README.md`/`CHANGELOG.md`.
 - Current extension/server compatibility constants live in `src/settings.ts`:
-  `EXTENSION_VERSION` (`0.5.0`), `MIN_SERVER_VERSION` (`0.5.0`),
-  `PINNED_SERVER_VERSION` (`0.5.0`), `SUPPORTED_BUDGET_PROTOCOL_VERSIONS`
+  `EXTENSION_VERSION` (`0.6.0`), `MIN_SERVER_VERSION` (`0.6.0`),
+  `PINNED_SERVER_VERSION` (`0.6.0`), `SUPPORTED_BUDGET_PROTOCOL_VERSIONS`
   (`[1]`), and `TARGET_PICO8_VERSION` (`0.2.7`). Release tags are `vX.Y.Z`
   and the release workflow requires the tag to match both `package.json`
   `version` and `EXTENSION_VERSION`; it bundles the pinned server version.

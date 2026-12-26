@@ -8,6 +8,9 @@ for `1.0.0`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-26
+
+- Bundles PicoLSP server `0.6.0` and requires server `0.6.0` or newer.
 - Added Phase 11 smart Enter and PICO-8-aware indentation for `pico8` and
   `pico8-lua`: `picolsp.smartEnter.enabled` (default true), the
   `picolsp.smartEnter` command and guarded Enter keybinding, matching
@@ -59,6 +62,7 @@ for `1.0.0`.
 - Supports optional custom budget protocol snapshots with standard LSP code
   lens/diagnostics/hover fallback.
 
-[Unreleased]: https://github.com/asimmons91/picolsp-vscode/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/asimmons91/picolsp-vscode/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.6.0
 [0.5.0]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.5.0
 [0.4.0]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.4.0

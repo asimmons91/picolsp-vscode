@@ -138,8 +138,8 @@ async function run() {
   // Version info command returns extension/server/PICO-8/protocol versions.
   const versionLines = await vscode.commands.executeCommand("picolsp.showVersionInfo");
   const versionText = Array.isArray(versionLines) ? versionLines.join("\n") : String(versionLines ?? "");
-  assert(versionText.includes("PicoLSP extension version: 0.5.0"), "version info missing extension version");
-  assert(versionText.includes("Server version: 0.5.0"), "version info missing server version");
+  assert(versionText.includes("PicoLSP extension version: 0.6.0"), "version info missing extension version");
+  assert(versionText.includes("Server version: 0.6.0"), "version info missing server version");
   assert(versionText.includes("Target PICO-8 version: 0.2.7"), "version info missing target PICO-8 version");
   assert(versionText.includes("extension [1], server [1]"), "version info missing protocol versions");
 
@@ -629,8 +629,7 @@ async function run() {
   assert(plainSmartDoc.getText().startsWith("if (x) y = 1\n"));
 
   // Phase 12 P8SCII glyph completion in code, strings, and comments for both
-  // PICO-8 language IDs. Glyph assertions are gated until the configured test
-  // server includes Phase 12 support.
+  // PICO-8 language IDs.
   const glyphPath = path.join(workspace, "glyph.p8");
   fs.writeFileSync(
     glyphPath,
@@ -684,31 +683,24 @@ async function run() {
     assert.strictEqual(range.end.character, character, `${label}: range end`);
     assert.strictEqual(items.length, 1, `${label}: expected glyph-only completion, got ${items.map((i) => i.label).join(", ")}`);
   };
-  const initialGlyphItems = await glyphItemsAt(glyphDoc, 3, 8);
-  if (!initialGlyphItems.some(isGlyphCompletion)) {
-    console.log(
-      "Configured PicoLSP test server does not include Phase 12 glyph completion; skipping glyph-specific assertions",
-    );
-  } else {
-    await assertGlyphItem(glyphDoc, 3, 8, 4, "pico8 glyph code");
-    await assertGlyphItem(glyphDoc, 4, 7, 3, "pico8 glyph comment");
-    await assertGlyphItem(glyphDoc, 5, 15, 11, "pico8 glyph string");
+  await assertGlyphItem(glyphDoc, 3, 8, 4, "pico8 glyph code");
+  await assertGlyphItem(glyphDoc, 4, 7, 3, "pico8 glyph comment");
+  await assertGlyphItem(glyphDoc, 5, 15, 11, "pico8 glyph string");
 
-    const glyphLuaPath = path.join(workspace, "glyph.lua");
-    fs.writeFileSync(glyphLuaPath, "-- p8-u\nlocal s = \"p8-u\"\nbtn(p8-u\n");
-    const glyphLuaDoc = await vscode.workspace.openTextDocument(vscode.Uri.file(glyphLuaPath));
-    await vscode.window.showTextDocument(glyphLuaDoc);
-    await vscode.commands.executeCommand("picolsp.enableForCurrentFile");
-    await waitFor("glyph pico8-lua language mode", async () => {
-      return glyphLuaDoc.languageId === "pico8-lua";
-    });
-    await waitFor("glyph standalone snapshot", async () => {
-      return api.snapshots.find((snap) => snap.unit.uri === glyphLuaDoc.uri.toString());
-    });
-    await assertGlyphItem(glyphLuaDoc, 0, 7, 3, "pico8-lua glyph comment");
-    await assertGlyphItem(glyphLuaDoc, 1, 15, 11, "pico8-lua glyph string");
-    await assertGlyphItem(glyphLuaDoc, 2, 8, 4, "pico8-lua glyph code");
-  }
+  const glyphLuaPath = path.join(workspace, "glyph.lua");
+  fs.writeFileSync(glyphLuaPath, "-- p8-u\nlocal s = \"p8-u\"\nbtn(p8-u\n");
+  const glyphLuaDoc = await vscode.workspace.openTextDocument(vscode.Uri.file(glyphLuaPath));
+  await vscode.window.showTextDocument(glyphLuaDoc);
+  await vscode.commands.executeCommand("picolsp.enableForCurrentFile");
+  await waitFor("glyph pico8-lua language mode", async () => {
+    return glyphLuaDoc.languageId === "pico8-lua";
+  });
+  await waitFor("glyph standalone snapshot", async () => {
+    return api.snapshots.find((snap) => snap.unit.uri === glyphLuaDoc.uri.toString());
+  });
+  await assertGlyphItem(glyphLuaDoc, 0, 7, 3, "pico8-lua glyph comment");
+  await assertGlyphItem(glyphLuaDoc, 1, 15, 11, "pico8-lua glyph string");
+  await assertGlyphItem(glyphLuaDoc, 2, 8, 4, "pico8-lua glyph code");
   void glyphEditor;
 
   // Restart command recreates the client and snapshots still arrive.
