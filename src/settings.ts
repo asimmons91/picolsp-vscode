@@ -1,4 +1,4 @@
-export const EXTENSION_VERSION = "0.6.0";
+export const EXTENSION_VERSION = "0.6.1";
 export const MIN_SERVER_VERSION = "0.6.0";
 export const PINNED_SERVER_VERSION = "0.6.0";
 export const COMPATIBLE_SERVER_SERIES = "0.6";
