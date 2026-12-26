@@ -25,6 +25,7 @@ export const RELEASES_API_URL =
 export const SERVER_RELEASES_BASE =
   "https://github.com/asimmons91/picolsp/releases/download/v";
 export const METADATA_TTL_MS = 24 * 60 * 60 * 1000;
+const RELEASES_MAX_PAGES = 5;
 const FETCH_TIMEOUT_MS = 15000;
 const INSTALL_LOCK_TIMEOUT_MS = 60000;
 const INSTALL_LOCK_STALE_MS = 15 * 60 * 1000;
@@ -234,16 +235,17 @@ export function parseRuntimeVersionInfo(raw: string): RuntimeVersionInfo {
   }
   const obj = parsed as Record<string, unknown>;
   if (
+    typeof obj.schemaVersion !== "number" ||
     typeof obj.serverVersion !== "string" ||
     typeof obj.pico8Version !== "string" ||
     !Array.isArray(obj.budgetProtocolVersions)
   ) {
     throw new Error(
-      "server version --json output is missing serverVersion/pico8Version/budgetProtocolVersions",
+      "server version --json output is missing schemaVersion/serverVersion/pico8Version/budgetProtocolVersions",
     );
   }
   return {
-    schemaVersion: typeof obj.schemaVersion === "number" ? obj.schemaVersion : 1,
+    schemaVersion: obj.schemaVersion,
     serverVersion: obj.serverVersion,
     pico8Version: obj.pico8Version,
     budgetProtocolVersions: obj.budgetProtocolVersions.filter(
@@ -398,11 +400,20 @@ export async function discoverReleases(
     return { releases: cached.releases };
   }
   try {
-    const response = await fetchWithTimeout(RELEASES_API_URL, deps);
-    const parsed = JSON.parse(await response.text()) as unknown;
-    const releases = normalizeReleases(parsed);
-    if (!releases) {
-      throw new Error("invalid GitHub Releases API response");
+    const releases: NormalizedRelease[] = [];
+    for (let page = 1; page <= RELEASES_MAX_PAGES; page += 1) {
+      const url =
+        page === 1 ? RELEASES_API_URL : `${RELEASES_API_URL}&page=${page}`;
+      const response = await fetchWithTimeout(url, deps);
+      const parsed = JSON.parse(await response.text()) as unknown;
+      const pageReleases = normalizeReleases(parsed);
+      if (!pageReleases) {
+        throw new Error("invalid GitHub Releases API response");
+      }
+      releases.push(...pageReleases);
+      if (pageReleases.length < 100) {
+        break;
+      }
     }
     writeMetadataCache(cachePath, {
       checkedAt: now,

@@ -333,3 +333,27 @@ describe("Phase 13 install/update/check lifecycle", () => {
     expect(cached?.path).toBe(cachedServerBinaryPath(storage, "0.6.2", "linux"));
   });
 });
+
+describe("Phase 13 pagination", () => {
+  it("paginates release listings within the bounded page budget", async () => {
+    const storage = tempDir();
+    const pages: Record<number, unknown[]> = {
+      1: Array.from({ length: 100 }, (_, index) => ({
+        tag_name: `malformed-${index}`,
+      })),
+      2: [apiRelease("0.6.2")],
+    };
+    const calls: number[] = [];
+    const deps: ServerUpdateDeps = {
+      fetch: (async (input: string | URL | Request) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        const page = Number(/&page=(\d+)$/.exec(url)?.[1] ?? "1");
+        calls.push(page);
+        return jsonResponse(pages[page] ?? []);
+      }) as typeof fetch,
+    };
+    const result = await latestServerCandidates(storage, linuxAmd64, deps);
+    expect(calls).toEqual([1, 2]);
+    expect(result.candidates).toEqual(["0.6.2"]);
+  });
+});
