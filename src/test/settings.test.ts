@@ -255,6 +255,48 @@ describe("settings mapping", () => {
     expect(decrease.test("end")).toBe(true);
     expect(decrease.test("elseif y then")).toBe(true);
   });
+
+  it("contributes language-scoped quick suggestions and a p8-* word pattern", () => {
+    const manifestPath = path.resolve(__dirname, "../../package.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
+      contributes: {
+        configurationDefaults?: Record<
+          string,
+          { "editor.codeActionsOnSave"?: Record<string, string>; "editor.quickSuggestions"?: Record<string, unknown> }
+        >;
+        snippets?: unknown;
+      };
+    };
+    const defaults = manifest.contributes.configurationDefaults;
+    expect(defaults).toBeDefined();
+    for (const language of ["[pico8]", "[pico8-lua]"]) {
+      const block = defaults?.[language];
+      expect(block?.["editor.codeActionsOnSave"]?.["source.fixAll.picolsp"]).toBe("explicit");
+      const quick = block?.["editor.quickSuggestions"];
+      expect(quick).toBeDefined();
+      for (const context of ["other", "comments", "strings"]) {
+        expect([true, "on"]).toContain(quick?.[context]);
+      }
+    }
+    expect(manifest.contributes.snippets).toBeUndefined();
+
+    const langPath = path.resolve(__dirname, "../../language-configuration.json");
+    const lang = JSON.parse(fs.readFileSync(langPath, "utf8")) as { wordPattern: string };
+    const pattern = new RegExp(lang.wordPattern);
+    const anchored = new RegExp(`^(?:${lang.wordPattern})$`);
+    for (const alias of ["p8-", "p8-up", "p8-left", "p8-o", "p8-star-5p"]) {
+      expect(anchored.test(alias)).toBe(true);
+    }
+    for (const identifier of ["print", "local", "p8foo"]) {
+      expect(anchored.test(identifier)).toBe(true);
+    }
+    expect(anchored.test("a-b")).toBe(false);
+    expect(anchored.test("P8-up")).toBe(false);
+    const words = (text: string) => [...text.matchAll(new RegExp(pattern.source, "g"))].map((m) => m[0]);
+    expect(words("p8-up")).toEqual(["p8-up"]);
+    expect(words("a-b")).toEqual(["a", "b"]);
+    expect(words("P8-up")).toEqual(["P8", "up"]);
+  });
 });
 
 describe("version checks", () => {

@@ -48,7 +48,8 @@
   user-visible changes under `[Unreleased]`.
 - `package.json` — authoritative contributed languages/grammars/commands/menus,
   `configuration` setting schemas/defaults/scopes, `configurationDefaults`
-  (`editor.codeActionsOnSave` for `[pico8]`/`[pico8-lua]`), and npm scripts.
+  (`editor.codeActionsOnSave` and Phase 12 `editor.quickSuggestions` for
+  `[pico8]`/`[pico8-lua]`), and npm scripts.
 - `src/settings.ts` — authoritative version/compatibility constants, settings
   normalization/validation, explicit-override semantics, and pass-through
   mapping to the server's `picolsp` section.
@@ -60,9 +61,12 @@
   language metadata, packaging/verification, CI/release/version-pin behavior;
   keep docs and workflows in sync.
 - PicoLSP server repository `asimmons91/picolsp`:
-  - `docs/specs/PHASE_11.md` — planned smart Enter / PICO-8 indentation
-    behavior and the hybrid plugin-local + optional `picolsp/enter` helper
-    contract (when implementing that phase, follow its VS Code requirements).
+  - `docs/specs/PHASE_11.md` — smart Enter / PICO-8 indentation behavior and
+    the hybrid plugin-local + optional `picolsp/enter` helper contract.
+  - `docs/specs/PHASE_12.md` — P8SCII `p8-*` glyph completion and built-in
+    glyph constants; VS Code requirements are language-scoped manifest/
+    `language-configuration.json`/test/docs changes with no runtime TypeScript
+    source changes (§7.2/§7.3).
   - `docs/PROTOCOL.md` — optional custom budget protocol v1 and capability
     negotiation (`picolsp/budget`, `picolsp.getBudget`).
   - `docs/specs/{formatting,linting,config}.md` and

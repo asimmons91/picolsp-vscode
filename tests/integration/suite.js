@@ -8,6 +8,32 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function quickContextEnabled(value, context) {
+  if (value === true || value === "on" || value === "inline") {
+    return true;
+  }
+  if (value && typeof value === "object") {
+    const v = value[context];
+    return v === true || v === "on" || v === "inline";
+  }
+  return false;
+}
+
+function quickSuggestionsEnabled(value) {
+  return ["other", "comments", "strings"].every((context) => quickContextEnabled(value, context));
+}
+
+function completionItems(result) {
+  if (Array.isArray(result)) {
+    return result;
+  }
+  return result && Array.isArray(result.items) ? result.items : [];
+}
+
+function isGlyphCompletion(item) {
+  return item && (item.label === "⬆️ Up button" || (item.insertText === "⬆️" && item.filterText === "p8-up"));
+}
+
 async function waitFor(description, predicate, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
   let lastError;
@@ -62,6 +88,25 @@ async function run() {
     "explicit",
     "source.fixAll.picolsp default missing for pico8",
   );
+  assert(
+    quickSuggestionsEnabled(vscode.workspace.getConfiguration("editor", gameDoc).get("quickSuggestions")),
+    "language-scoped quick suggestions missing for pico8",
+  );
+  const gameEditorConfig = vscode.workspace.getConfiguration("editor", gameDoc);
+  await gameEditorConfig.update(
+    "quickSuggestions",
+    { other: "on", comments: false, strings: false },
+    vscode.ConfigurationTarget.Workspace,
+    true,
+  );
+  await waitFor("language-scoped quickSuggestions override", async () => {
+    const value = vscode.workspace.getConfiguration("editor", gameDoc).get("quickSuggestions");
+    return !quickContextEnabled(value, "comments") && !quickContextEnabled(value, "strings");
+  });
+  await gameEditorConfig.update("quickSuggestions", undefined, vscode.ConfigurationTarget.Workspace, true);
+  await waitFor("language-scoped quickSuggestions restored", async () => {
+    return quickSuggestionsEnabled(vscode.workspace.getConfiguration("editor", gameDoc).get("quickSuggestions"));
+  });
 
   const gameSnapshot = await waitFor("game.p8 budget snapshot", async () => {
     return api.snapshots.find((snap) => snap.unit.uri === gameUri.toString());
@@ -105,6 +150,10 @@ async function run() {
   const libPath = path.join(workspace, "lib.lua");
   const libDoc = await vscode.workspace.openTextDocument(vscode.Uri.file(libPath));
   assert.strictEqual(libDoc.languageId, "lua");
+  assert(
+    !quickContextEnabled(vscode.workspace.getConfiguration("editor", libDoc).get("quickSuggestions"), "strings"),
+    "plain lua inherited pico8 quick suggestions",
+  );
   await vscode.window.showTextDocument(libDoc);
   await waitFor("included lua status", async () => {
     return typeof api.activeStatusText === "string" && api.activeStatusText.startsWith("PICO-8 ");
@@ -578,6 +627,89 @@ async function run() {
   await vscode.commands.executeCommand("picolsp.smartEnter");
   assert(!plainSmartDoc.getText().includes("end"), "plain lua smart enter inserted end");
   assert(plainSmartDoc.getText().startsWith("if (x) y = 1\n"));
+
+  // Phase 12 P8SCII glyph completion in code, strings, and comments for both
+  // PICO-8 language IDs. Glyph assertions are gated until the configured test
+  // server includes Phase 12 support.
+  const glyphPath = path.join(workspace, "glyph.p8");
+  fs.writeFileSync(
+    glyphPath,
+    "pico-8 cartridge // http://www.pico-8.com\nversion 43\n__lua__\nbtn(p8-u\n-- p8-u\nlocal s = \"p8-u\"\n",
+  );
+  const glyphDoc = await vscode.workspace.openTextDocument(vscode.Uri.file(glyphPath));
+  const glyphEditor = await vscode.window.showTextDocument(glyphDoc);
+  assert.strictEqual(glyphDoc.languageId, "pico8");
+  await waitFor("glyph cart snapshot", async () => {
+    return api.snapshots.find((snap) => snap.unit.uri === glyphDoc.uri.toString());
+  });
+  const completionAt = async (doc, line, character) => {
+    return vscode.commands.executeCommand(
+      "vscode.executeCompletionItemProvider",
+      doc.uri,
+      new vscode.Position(line, character),
+    );
+  };
+  const glyphItemsAt = async (doc, line, character) => {
+    return completionItems(await completionAt(doc, line, character));
+  };
+  const rangeForItem = (item) => {
+    if (item.range && item.range.replacing) {
+      return item.range.replacing;
+    }
+    if (item.range && item.range.start) {
+      return item.range;
+    }
+    if (item.textEdit && item.textEdit.range) {
+      return item.textEdit.range;
+    }
+    return undefined;
+  };
+  const assertGlyphItem = async (doc, line, character, startCharacter, label) => {
+    const items = await glyphItemsAt(doc, line, character);
+    const glyph = items.find(isGlyphCompletion);
+    assert(glyph, `${label}: glyph completion missing (${items.map((i) => i.label).join(", ")})`);
+    assert.strictEqual(glyph.kind, vscode.CompletionItemKind.Snippet, `${label}: kind`);
+    assert.strictEqual(glyph.filterText, "p8-up", `${label}: filterText`);
+    assert.strictEqual(glyph.sortText, "6:p8-up", `${label}: sortText`);
+    assert.strictEqual(glyph.insertText, "⬆️", `${label}: insertText`);
+    assert(String(glyph.detail).includes("P8SCII 148"), `${label}: detail`);
+    const documentation =
+      typeof glyph.documentation === "string" ? glyph.documentation : glyph.documentation?.value;
+    assert(documentation && documentation.includes("p8-up") && documentation.includes("chr(148)"), `${label}: docs`);
+    const range = rangeForItem(glyph);
+    assert(range, `${label}: missing replacement range`);
+    assert.strictEqual(range.start.line, line, `${label}: range start line`);
+    assert.strictEqual(range.end.line, line, `${label}: range end line`);
+    assert.strictEqual(range.start.character, startCharacter, `${label}: range start`);
+    assert.strictEqual(range.end.character, character, `${label}: range end`);
+    assert.strictEqual(items.length, 1, `${label}: expected glyph-only completion, got ${items.map((i) => i.label).join(", ")}`);
+  };
+  const initialGlyphItems = await glyphItemsAt(glyphDoc, 3, 8);
+  if (!initialGlyphItems.some(isGlyphCompletion)) {
+    console.log(
+      "Configured PicoLSP test server does not include Phase 12 glyph completion; skipping glyph-specific assertions",
+    );
+  } else {
+    await assertGlyphItem(glyphDoc, 3, 8, 4, "pico8 glyph code");
+    await assertGlyphItem(glyphDoc, 4, 7, 3, "pico8 glyph comment");
+    await assertGlyphItem(glyphDoc, 5, 15, 11, "pico8 glyph string");
+
+    const glyphLuaPath = path.join(workspace, "glyph.lua");
+    fs.writeFileSync(glyphLuaPath, "-- p8-u\nlocal s = \"p8-u\"\nbtn(p8-u\n");
+    const glyphLuaDoc = await vscode.workspace.openTextDocument(vscode.Uri.file(glyphLuaPath));
+    await vscode.window.showTextDocument(glyphLuaDoc);
+    await vscode.commands.executeCommand("picolsp.enableForCurrentFile");
+    await waitFor("glyph pico8-lua language mode", async () => {
+      return glyphLuaDoc.languageId === "pico8-lua";
+    });
+    await waitFor("glyph standalone snapshot", async () => {
+      return api.snapshots.find((snap) => snap.unit.uri === glyphLuaDoc.uri.toString());
+    });
+    await assertGlyphItem(glyphLuaDoc, 0, 7, 3, "pico8-lua glyph comment");
+    await assertGlyphItem(glyphLuaDoc, 1, 15, 11, "pico8-lua glyph string");
+    await assertGlyphItem(glyphLuaDoc, 2, 8, 4, "pico8-lua glyph code");
+  }
+  void glyphEditor;
 
   // Restart command recreates the client and snapshots still arrive.
   await vscode.commands.executeCommand("picolsp.restartServer");

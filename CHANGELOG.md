@@ -19,6 +19,13 @@ for `1.0.0`.
   `picolsp/enter` helper when negotiated, validating responses and silently
   falling back to the local classifier for older servers, errors, timeouts,
   stale versions, malformed responses, or authoritative pass.
+- Added Phase 12 language-scoped polish for server-provided P8SCII `p8-*`
+  glyph completion and built-in button/Shift glyph constants: quick
+  suggestions enabled by default for `[pico8]`/`[pico8-lua]` code, strings,
+  and comments (overridable with language-scoped settings), plus a `p8-*`
+  single-word `wordPattern` for alias selection/filtering. No runtime
+  extension code, new settings/commands/keybindings, or `contributes.snippets`
+  changes were added.
 
 ## [0.5.0] - 2026-12-24
 

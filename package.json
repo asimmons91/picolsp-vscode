@@ -82,11 +82,21 @@
       "[pico8]": {
         "editor.codeActionsOnSave": {
           "source.fixAll.picolsp": "explicit"
+        },
+        "editor.quickSuggestions": {
+          "other": "on",
+          "comments": "on",
+          "strings": "on"
         }
       },
       "[pico8-lua]": {
         "editor.codeActionsOnSave": {
           "source.fixAll.picolsp": "explicit"
+        },
+        "editor.quickSuggestions": {
+          "other": "on",
+          "comments": "on",
+          "strings": "on"
         }
       }
     },
