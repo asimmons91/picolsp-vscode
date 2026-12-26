@@ -208,7 +208,8 @@ typing `p8-left`, `p8-up`, `p8-o`, `p8-x-key`, `p8-heart`, `p8-jelpi`, or
 another `p8-*` alias offers a completion item that inserts the canonical glyph
 (for example `p8-up` → `⬆️`). Accepting the item replaces the full alias.
 Aliases work in Lua code and inside strings/comments, and are not offered in
-cart headers/non-code sections, member context, or `#include` lines.
+cart headers/non-code sections, member context, numeric literals, `#include`
+lines, or `-->8` marker lines.
 
 - Language-scoped VS Code defaults enable quick suggestions for `pico8` and
   `pico8-lua` in code, strings, and comments, so `p8-*` items can appear while

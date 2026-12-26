@@ -264,6 +264,10 @@ describe("settings mapping", () => {
           string,
           { "editor.codeActionsOnSave"?: Record<string, string>; "editor.quickSuggestions"?: Record<string, unknown> }
         >;
+        configuration: { properties: Record<string, unknown> };
+        commands: Array<{ command: string }>;
+        keybindings: Array<{ command: string; key: string }>;
+        menus: Record<string, Array<{ command: string }>>;
         snippets?: unknown;
       };
     };
@@ -279,6 +283,54 @@ describe("settings mapping", () => {
       }
     }
     expect(manifest.contributes.snippets).toBeUndefined();
+    expect(manifest.contributes.commands.map((command) => command.command)).toEqual([
+      "picolsp.restartServer",
+      "picolsp.showLogs",
+      "picolsp.showBudgetBreakdown",
+      "picolsp.showVersionInfo",
+      "picolsp.openDocumentation",
+      "picolsp.enableForCurrentFile",
+      "picolsp.smartEnter",
+    ]);
+    expect(manifest.contributes.keybindings).toHaveLength(1);
+    expect(manifest.contributes.keybindings[0]).toMatchObject({
+      command: "picolsp.smartEnter",
+      key: "enter",
+    });
+    expect(manifest.contributes.menus.commandPalette.map((item) => item.command)).toEqual([
+      "picolsp.enableForCurrentFile",
+      "picolsp.showBudgetBreakdown",
+    ]);
+    expect(manifest.contributes.menus["editor/context"].map((item) => item.command)).toEqual([
+      "picolsp.enableForCurrentFile",
+      "picolsp.showBudgetBreakdown",
+    ]);
+    expect(Object.keys(manifest.contributes.configuration.properties).sort()).toEqual([
+      "picolsp.binaryPath",
+      "picolsp.budget.codeLens",
+      "picolsp.budget.warningThreshold",
+      "picolsp.budget.warnings",
+      "picolsp.diagnostics.severities",
+      "picolsp.experimental.budgetNotifications",
+      "picolsp.files.attachToLua",
+      "picolsp.files.standaloneLuaGlobs",
+      "picolsp.formatter.blockNewlineGaps",
+      "picolsp.formatter.callParentheses",
+      "picolsp.formatter.collapseSimpleStatement",
+      "picolsp.formatter.columnWidth",
+      "picolsp.formatter.lineEndings",
+      "picolsp.formatter.quoteStyle",
+      "picolsp.formatter.sortRequires",
+      "picolsp.formatter.spaceAfterFunctionNames",
+      "picolsp.inlayHints.parameterNames",
+      "picolsp.inlayHints.types",
+      "picolsp.lint.options",
+      "picolsp.lint.preset",
+      "picolsp.metaFiles",
+      "picolsp.smartEnter.enabled",
+      "picolsp.trace.server",
+      "picolsp.workspace.exclude",
+    ]);
 
     const langPath = path.resolve(__dirname, "../../language-configuration.json");
     const lang = JSON.parse(fs.readFileSync(langPath, "utf8")) as { wordPattern: string };
