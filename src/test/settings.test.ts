@@ -384,7 +384,7 @@ describe("version checks", () => {
       fs.readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"),
     ) as { version: string };
     expect(packageJson.version).toBe(EXTENSION_VERSION);
-    expect(EXTENSION_VERSION).toBe("0.6.0");
+    expect(EXTENSION_VERSION).toBe("0.6.1");
     expect(MIN_SERVER_VERSION).toBe("0.6.0");
     expect(PINNED_SERVER_VERSION).toBe("0.6.0");
     expect(COMPATIBLE_SERVER_SERIES).toBe("0.6");
@@ -476,7 +476,7 @@ describe("version checks", () => {
     expect(notifications[0].level).toBe("error");
     expect(notifications[0].message).toContain("0.4.0");
     expect(notifications[0].message).toContain("0.6.0");
-    expect(notifications[0].message).toContain("VS Code extension 0.6.0");
+    expect(notifications[0].message).toContain("VS Code extension 0.6.1");
     expect(notifications[0].message).toContain("standard LSP features remain available");
 
     notifications.length = 0;
@@ -510,7 +510,7 @@ describe("version checks", () => {
     });
     expect(notifications[0].level).toBe("warning");
     expect(notifications[0].message).toContain("could not determine server version");
-    expect(notifications[0].message).toContain("Extension 0.6.0 requires server >= 0.6.0");
+    expect(notifications[0].message).toContain("Extension 0.6.1 requires server >= 0.6.0");
 
     notifications.length = 0;
     result = evaluateServerCompatibility(

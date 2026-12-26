@@ -360,7 +360,7 @@ npm run package:verify -- --server-version 0.6.0
 ```
 
 VSIXs are written to `artifacts/` as
-`picolsp-0.6.0-<target>.vsix` for `win32-x64`, `win32-arm64`,
+`picolsp-0.6.1-<target>.vsix` for `win32-x64`, `win32-arm64`,
 `linux-x64`, `linux-arm64`, `darwin-x64`, and `darwin-arm64`. Each staged
 extension contains only its matching `bin/<target>/picolsp[.exe]`. Packaging
 downloads `checksums.txt` and `picolsp_0.6.0_<goos>_<goarch>.tar.gz`

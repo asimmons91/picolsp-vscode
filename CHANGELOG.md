@@ -8,6 +8,8 @@ for `1.0.0`.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-26
+
 - Added Phase 13 automatic same-series server bugfix updates: declares
   compatible server series `0.6`, adds `picolsp.serverUpdatePolicy` (`patch`
   default / `bundled` opt-out) and **PicoLSP: Update Server**, discovers latest
@@ -73,7 +75,8 @@ for `1.0.0`.
 - Supports optional custom budget protocol snapshots with standard LSP code
   lens/diagnostics/hover fallback.
 
-[Unreleased]: https://github.com/asimmons91/picolsp-vscode/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/asimmons91/picolsp-vscode/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.6.1
 [0.6.0]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.6.0
 [0.5.0]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.5.0
 [0.4.0]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.4.0
