@@ -6,11 +6,13 @@ import {
   compareVersions,
   defaultConfig,
   evaluateServerCompatibility,
+  EXTENSION_VERSION,
   highestCommonProtocolVersion,
   mapServerSettings,
   MIN_SERVER_VERSION,
   normalizeConfig,
   parseSemver,
+  PINNED_SERVER_VERSION,
   explicitConfigValue,
   readServerSettingsOverrides,
   readSettingsFromGetter,
@@ -352,6 +354,16 @@ describe("settings mapping", () => {
 });
 
 describe("version checks", () => {
+  it("keeps release and server pin constants in sync", () => {
+    const packageJson = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"),
+    ) as { version: string };
+    expect(packageJson.version).toBe(EXTENSION_VERSION);
+    expect(EXTENSION_VERSION).toBe("0.6.0");
+    expect(MIN_SERVER_VERSION).toBe("0.6.0");
+    expect(PINNED_SERVER_VERSION).toBe("0.6.0");
+  });
+
   it("parses and compares SemVer values", () => {
     expect(parseSemver("0.5.0")).toEqual({ major: 0, minor: 5, patch: 0, prerelease: undefined });
     expect(parseSemver("v1.2.3-rc.1+build")).toEqual({
@@ -368,7 +380,7 @@ describe("version checks", () => {
     expect(compareVersions("0.5.0-rc.1", "0.5.0")).toBe(-1);
     expect(compareVersions("0.5.0-rc.1", "0.5.0-rc.2")).toBe(-1);
     expect(compareVersions("bad", "1.0.0")).toBeUndefined();
-    expect(versionAtLeast("0.5.0", MIN_SERVER_VERSION)).toBe(true);
+    expect(versionAtLeast("0.5.0", MIN_SERVER_VERSION)).toBe(false);
     expect(versionAtLeast("0.6.0", MIN_SERVER_VERSION)).toBe(true);
     expect(versionAtLeast("0.4.9", MIN_SERVER_VERSION)).toBe(false);
     expect(versionAtLeast("dev", MIN_SERVER_VERSION)).toBeUndefined();
@@ -386,14 +398,14 @@ describe("version checks", () => {
 
     let result = evaluateServerCompatibility(
       {
-        serverInfo: { name: "picolsp", version: "0.5.0" },
+        serverInfo: { name: "picolsp", version: "0.6.0" },
         capabilities: { experimental: { picolsp: { budget: { versions: [1] } } } },
       },
       config,
       notify,
     );
     expect(result).toMatchObject({
-      serverVersion: "0.5.0",
+      serverVersion: "0.6.0",
       customEnabled: true,
       protocolVersion: 1,
       reason: "negotiated",
@@ -402,7 +414,7 @@ describe("version checks", () => {
 
     result = evaluateServerCompatibility(
       {
-        serverInfo: { version: "0.6.0" },
+        serverInfo: { version: "0.7.0" },
         capabilities: { experimental: { picolsp: { budget: { versions: [1, 2] } } } },
       },
       config,
@@ -423,14 +435,14 @@ describe("version checks", () => {
     expect(result).toMatchObject({ customEnabled: false, reason: "server-too-old" });
     expect(notifications[0].level).toBe("error");
     expect(notifications[0].message).toContain("0.4.0");
-    expect(notifications[0].message).toContain("0.5.0");
-    expect(notifications[0].message).toContain("VS Code extension 0.5.0");
+    expect(notifications[0].message).toContain("0.6.0");
+    expect(notifications[0].message).toContain("VS Code extension 0.6.0");
     expect(notifications[0].message).toContain("standard LSP features remain available");
 
     notifications.length = 0;
     result = evaluateServerCompatibility(
       {
-        serverInfo: { version: "0.5.0" },
+        serverInfo: { version: "0.6.0" },
         capabilities: { experimental: { picolsp: { budget: { versions: [2] } } } },
       },
       config,
@@ -439,7 +451,7 @@ describe("version checks", () => {
     expect(result).toMatchObject({ customEnabled: false, reason: "no-common-protocol" });
     expect(notifications[0].level).toBe("error");
     expect(notifications[0].message).toContain("no common budget protocol version");
-    expect(notifications[0].message).toContain("0.5.0");
+    expect(notifications[0].message).toContain("0.6.0");
     expect(notifications[0].message).toContain("standard LSP features remain available");
 
     notifications.length = 0;
@@ -458,11 +470,12 @@ describe("version checks", () => {
     });
     expect(notifications[0].level).toBe("warning");
     expect(notifications[0].message).toContain("could not determine server version");
+    expect(notifications[0].message).toContain("Extension 0.6.0 requires server >= 0.6.0");
 
     notifications.length = 0;
     result = evaluateServerCompatibility(
       {
-        serverInfo: { version: "0.5.0" },
+        serverInfo: { version: "0.6.0" },
         capabilities: {},
       },
       config,
@@ -477,7 +490,7 @@ describe("version checks", () => {
     });
     result = evaluateServerCompatibility(
       {
-        serverInfo: { version: "0.5.0" },
+        serverInfo: { version: "0.6.0" },
         capabilities: { experimental: { picolsp: { budget: { versions: [2] } } } },
       },
       disabled,
