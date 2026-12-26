@@ -2,6 +2,9 @@ import * as childProcess from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 
+import { findCachedCompatibleServer } from "./serverUpdate";
+import type { ServerUpdatePolicy } from "./settings";
+
 export const SUPPORTED_TARGETS = [
   "win32-x64",
   "win32-arm64",
@@ -22,7 +25,7 @@ export interface BinaryVersionInfo {
 
 export interface BinaryResolution {
   path: string;
-  source: "override" | "bundled";
+  source: "override" | "cache" | "bundled";
   versionInfo?: BinaryVersionInfo;
   versionError?: string;
 }
@@ -131,8 +134,8 @@ function ensureExecutable(binaryPath: string, deps: BinaryDeps, label: string): 
 
 /**
  * Resolve the server binary: non-empty picolsp.binaryPath override, then the
- * bundled bin/<target>/binary, then a clear error. VS Code does not download
- * binaries at runtime.
+ * verified cached compatible patch (when update policy is "patch"), then the
+ * bundled bin/<target>/binary, then a clear error.
  */
 export function resolveBinary(
   options: {
@@ -140,6 +143,8 @@ export function resolveBinary(
     extensionPath: string;
     platform?: NodeJS.Platform;
     arch?: string;
+    serverUpdatePolicy?: ServerUpdatePolicy;
+    cacheRoot?: string;
   },
   deps: BinaryDeps = {},
 ): BinaryResolution {
@@ -151,21 +156,49 @@ export function resolveBinary(
     ensureExecutable(binaryPath, deps, "picolsp.binaryPath");
     resolved = { path: binaryPath, source: "override" };
   } else {
-    const bundled = bundledBinaryPath(options.extensionPath, platform, arch);
-    if (!bundled) {
-      throw new BinaryResolutionError(
-        `Unsupported platform ${platform}-${arch} for the bundled PicoLSP server. Set picolsp.binaryPath to a PicoLSP server binary; see the PicoLSP documentation for supported targets.`,
-      );
+    const policy = options.serverUpdatePolicy ?? "patch";
+    if (policy === "patch" && options.cacheRoot) {
+      const cached = findCachedCompatibleServer(options.cacheRoot, {
+        platform,
+        runVersionSync: deps.runVersionSync,
+      });
+      if (cached) {
+        resolved = {
+          path: cached.path,
+          source: "cache",
+          versionInfo: cached.versionInfo,
+        };
+      } else {
+        resolved = resolveBundled(options.extensionPath, platform, arch, deps);
+      }
+    } else {
+      resolved = resolveBundled(options.extensionPath, platform, arch, deps);
     }
-    ensureExecutable(bundled, deps, "bundled PicoLSP server binary");
-    resolved = { path: bundled, source: "bundled" };
   }
-  try {
-    resolved.versionInfo = inspectBinary(resolved.path, deps);
-  } catch (err) {
-    // Leave startup to the initialize-time compatibility check; record a
-    // diagnostic message for logs and the version info command.
-    resolved.versionError = err instanceof Error ? err.message : String(err);
+  if (!resolved.versionInfo) {
+    try {
+      resolved.versionInfo = inspectBinary(resolved.path, deps);
+    } catch (err) {
+      // Leave startup to the initialize-time compatibility check; record a
+      // diagnostic message for logs and the version info command.
+      resolved.versionError = err instanceof Error ? err.message : String(err);
+    }
   }
   return resolved;
+}
+
+function resolveBundled(
+  extensionPath: string,
+  platform: NodeJS.Platform,
+  arch: string,
+  deps: BinaryDeps,
+): BinaryResolution {
+  const bundled = bundledBinaryPath(extensionPath, platform, arch);
+  if (!bundled) {
+    throw new BinaryResolutionError(
+      `Unsupported platform ${platform}-${arch} for the bundled PicoLSP server. Set picolsp.binaryPath to a PicoLSP server binary; see the PicoLSP documentation for supported targets.`,
+    );
+  }
+  ensureExecutable(bundled, deps, "bundled PicoLSP server binary");
+  return { path: bundled, source: "bundled" };
 }

@@ -8,6 +8,17 @@ for `1.0.0`.
 
 ## [Unreleased]
 
+- Added Phase 13 automatic same-series server bugfix updates: declares
+  compatible server series `0.6`, adds `picolsp.serverUpdatePolicy` (`patch`
+  default / `bundled` opt-out) and **PicoLSP: Update Server**, discovers latest
+  stable `0.6.x` patches via GitHub Releases API with 24h metadata cache,
+  verifies `checksums.txt` SHA-256 + extracted binary `version --json`, caches
+  active/baseline/one previous verified patch under extension global storage
+  with atomic lock/install/fallback, schedules a non-blocking background
+  activation check for next-start activation, and reports compatible series,
+  policy, source, and resolved version in version info/logs. `picolsp.binaryPath`
+  remains the exact highest-precedence override.
+
 ## [0.6.0] - 2026-12-26
 
 - Bundles PicoLSP server `0.6.0` and requires server `0.6.0` or newer.

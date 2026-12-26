@@ -221,6 +221,7 @@ async function executeSmartEnter(
 function configsNeedRestart(previous: NormalizedExtensionConfig, next: NormalizedExtensionConfig): boolean {
   return (
     previous.binaryPath !== next.binaryPath ||
+    previous.serverUpdatePolicy !== next.serverUpdatePolicy ||
     previous.attachToLua !== next.attachToLua ||
     previous.server.experimental.budgetNotifications !==
       next.server.experimental.budgetNotifications
@@ -303,6 +304,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   register("picolsp.restartServer", async () => {
     output.info("Restarting PicoLSP language server (command)");
     await clientManager.restart();
+  });
+
+  register("picolsp.updateServer", async () => {
+    return await clientManager.updateServer();
   });
 
   register("picolsp.showLogs", () => {
@@ -410,6 +415,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
             lastConfig = nextConfig;
             output.info("PicoLSP configuration change requires server restart");
             await clientManager.restart();
+            void clientManager.checkForServerUpdate();
           } else {
             lastConfig = nextConfig;
             await clientManager.notifyConfigurationChanged();
@@ -425,6 +431,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
 
   await clientManager.start();
   updateStatusBar();
+  void clientManager.checkForServerUpdate();
   if (vscode.window.activeTextEditor) {
     void clientManager.pullActiveEditor();
   }

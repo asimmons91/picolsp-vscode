@@ -3,7 +3,9 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  COMPATIBLE_SERVER_SERIES,
   compareVersions,
+  compatibleSeriesValid,
   defaultConfig,
   evaluateServerCompatibility,
   EXTENSION_VERSION,
@@ -17,20 +19,35 @@ import {
   readServerSettingsOverrides,
   readSettingsFromGetter,
   serverEditingProtocolVersions,
+  serverVersionEligible,
   SUPPORTED_BUDGET_PROTOCOL_VERSIONS,
   SUPPORTED_EDITING_PROTOCOL_VERSIONS,
   supportsEditingProtocol,
   versionAtLeast,
+  versionSeries,
 } from "../settings";
 
 describe("settings mapping", () => {
   it("declares client lifecycle settings window-scoped and server settings resource-scoped", () => {
     const manifestPath = path.resolve(__dirname, "../../package.json");
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
-      contributes: { configuration: { properties: Record<string, { scope?: string }> } };
+      contributes: {
+        configuration: {
+          properties: Record<
+            string,
+            { scope?: string; default?: unknown; enum?: unknown[] }
+          >;
+        };
+      };
     };
     const properties = manifest.contributes.configuration.properties;
     expect(properties["picolsp.binaryPath"].scope).toBe("window");
+    expect(properties["picolsp.serverUpdatePolicy"].scope).toBe("window");
+    expect(properties["picolsp.serverUpdatePolicy"].default).toBe("patch");
+    expect(properties["picolsp.serverUpdatePolicy"].enum).toEqual([
+      "patch",
+      "bundled",
+    ]);
     expect(properties["picolsp.files.attachToLua"].scope).toBe("window");
     expect(properties["picolsp.smartEnter.enabled"].scope).toBe("window");
     expect(properties["picolsp.experimental.budgetNotifications"].scope).toBe("window");
@@ -43,6 +60,7 @@ describe("settings mapping", () => {
   it("maps flattened picolsp.* settings to server section and omits extension-only keys", () => {
     const flat: Record<string, unknown> = {
       binaryPath: "/opt/picolsp",
+      serverUpdatePolicy: "bundled",
       "files.standaloneLuaGlobs": ["*.lua"],
       "files.attachToLua": false,
       "smartEnter.enabled": false,
@@ -71,6 +89,7 @@ describe("settings mapping", () => {
       Object.prototype.hasOwnProperty.call(flat, key) ? flat[key] : def,
     );
     expect(config.binaryPath).toBe("/opt/picolsp");
+    expect(config.serverUpdatePolicy).toBe("bundled");
     expect(config.attachToLua).toBe(false);
     expect(config.smartEnter).toBe(false);
     expect(config.trace).toBe("verbose");
@@ -97,6 +116,7 @@ describe("settings mapping", () => {
     const mapped = mapServerSettings(config);
     expect(mapped).toEqual(config.server);
     expect("binaryPath" in (mapped as object)).toBe(false);
+    expect("serverUpdatePolicy" in (mapped as object)).toBe(false);
     expect("attachToLua" in (mapped.files as object)).toBe(false);
     expect("smartEnter" in (mapped as object)).toBe(false);
     expect("trace" in (mapped as object)).toBe(false);
@@ -154,6 +174,7 @@ describe("settings mapping", () => {
   it("falls back to defaults for missing or invalid values", () => {
     const defaults = defaultConfig();
     expect(defaults.smartEnter).toBe(true);
+    expect(defaults.serverUpdatePolicy).toBe("patch");
     expect(defaults.server.budget.warningThreshold).toBe(90);
     expect(defaults.server.formatter).toEqual({
       columnWidth: 80,
@@ -169,6 +190,7 @@ describe("settings mapping", () => {
     expect(defaults.server.experimental.budgetNotifications).toBe(true);
     const bad = normalizeConfig({
       binaryPath: 42,
+      serverUpdatePolicy: "bogus",
       files: { standaloneLuaGlobs: "nope", attachToLua: "yes" },
       smartEnter: { enabled: "no" },
       workspace: { exclude: [1, "ok"] },
@@ -191,6 +213,7 @@ describe("settings mapping", () => {
       trace: { server: "loud" },
     });
     expect(bad.binaryPath).toBe("");
+    expect(bad.serverUpdatePolicy).toBe("patch");
     expect(bad.attachToLua).toBe(true);
     expect(bad.smartEnter).toBe(true);
     expect(bad.trace).toBe("off");
@@ -287,6 +310,7 @@ describe("settings mapping", () => {
     expect(manifest.contributes.snippets).toBeUndefined();
     expect(manifest.contributes.commands.map((command) => command.command)).toEqual([
       "picolsp.restartServer",
+      "picolsp.updateServer",
       "picolsp.showLogs",
       "picolsp.showBudgetBreakdown",
       "picolsp.showVersionInfo",
@@ -329,6 +353,7 @@ describe("settings mapping", () => {
       "picolsp.lint.options",
       "picolsp.lint.preset",
       "picolsp.metaFiles",
+      "picolsp.serverUpdatePolicy",
       "picolsp.smartEnter.enabled",
       "picolsp.trace.server",
       "picolsp.workspace.exclude",
@@ -362,6 +387,21 @@ describe("version checks", () => {
     expect(EXTENSION_VERSION).toBe("0.6.0");
     expect(MIN_SERVER_VERSION).toBe("0.6.0");
     expect(PINNED_SERVER_VERSION).toBe("0.6.0");
+    expect(COMPATIBLE_SERVER_SERIES).toBe("0.6");
+    expect(compatibleSeriesValid()).toBe(true);
+  });
+
+  it("validates compatible same-series stable patches", () => {
+    expect(versionSeries("0.6.1")).toBe("0.6");
+    expect(versionSeries("bad")).toBeUndefined();
+    expect(serverVersionEligible("0.6.0")).toBe(true);
+    expect(serverVersionEligible("0.6.1")).toBe(true);
+    expect(serverVersionEligible("0.6.10")).toBe(true);
+    expect(serverVersionEligible("0.5.9")).toBe(false);
+    expect(serverVersionEligible("0.7.0")).toBe(false);
+    expect(serverVersionEligible("1.0.0")).toBe(false);
+    expect(serverVersionEligible("0.6.1-rc.1")).toBe(false);
+    expect(serverVersionEligible("dev")).toBe(false);
   });
 
   it("parses and compares SemVer values", () => {

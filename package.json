@@ -106,6 +106,10 @@
         "title": "PicoLSP: Restart Language Server"
       },
       {
+        "command": "picolsp.updateServer",
+        "title": "PicoLSP: Update Server"
+      },
+      {
         "command": "picolsp.showLogs",
         "title": "PicoLSP: Show Logs"
       },
@@ -168,7 +172,17 @@
           "type": "string",
           "default": "",
           "scope": "window",
-          "description": "Override path to an executable picolsp server binary. When empty, the extension uses the bundled binary for this platform."
+          "description": "Override path to an executable picolsp server binary. When empty, the extension uses a verified cached compatible patch when available, otherwise the bundled binary for this platform."
+        },
+        "picolsp.serverUpdatePolicy": {
+          "type": "string",
+          "enum": [
+            "patch",
+            "bundled"
+          ],
+          "default": "patch",
+          "scope": "window",
+          "description": "Server update policy for compatible 0.6.x bugfix releases: patch checks/downloads the latest verified patch into extension storage and falls back to the bundled server offline; bundled disables runtime checks/downloads and always uses the bundled server."
         },
         "picolsp.files.standaloneLuaGlobs": {
           "type": "array",
