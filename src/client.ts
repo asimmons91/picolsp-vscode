@@ -12,7 +12,14 @@ import type { InitializeParams, InitializeResult } from "vscode-languageclient/n
 
 import { BinaryResolution, resolveBinary } from "./binary";
 import {
+  checkLatestServerPatch,
+  hostTarget,
+  ServerUpdateDeps,
+  updateLatestServerRelease,
+} from "./serverUpdate";
+import {
   budgetProtocolEnabled,
+  COMPATIBLE_SERVER_SERIES,
   CompatibilityNotificationLevel,
   CompatibilityResult,
   evaluateServerCompatibility,
@@ -97,6 +104,8 @@ export class PicolspClientManager {
   public compatibility?: CompatibilityResult;
   public resolution?: BinaryResolution;
   public readonly store = new SnapshotStore();
+  public serverUpdateDeps?: ServerUpdateDeps;
+  private updateCheckStarted = false;
   private notificationDisposable?: vscode.Disposable;
   private stateDisposable?: vscode.Disposable;
   private markerWatchers: vscode.Disposable[] = [];
@@ -309,6 +318,8 @@ export class PicolspClientManager {
         extensionPath: this.context.extensionPath,
         platform: process.platform,
         arch: process.arch,
+        serverUpdatePolicy: config.serverUpdatePolicy,
+        cacheRoot: this.context.globalStorageUri.fsPath,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -582,6 +593,78 @@ export class PicolspClientManager {
     await this.pull(editor.document.uri.toString());
   }
 
+  /** Check for a newer compatible server patch once per activation without
+   * blocking startup; automatic installs activate on the next server start. */
+  async checkForServerUpdate(): Promise<void> {
+    if (this.updateCheckStarted) {
+      return;
+    }
+    const config = readWorkspaceConfig();
+    if (
+      config.binaryPath.trim() !== "" ||
+      config.serverUpdatePolicy !== "patch"
+    ) {
+      return;
+    }
+    const target = hostTarget(process.platform, process.arch);
+    if (!target) {
+      return;
+    }
+    this.updateCheckStarted = true;
+    const storageDir = this.context.globalStorageUri.fsPath;
+    try {
+      const result = await checkLatestServerPatch(
+        storageDir,
+        target,
+        this.serverUpdateDeps,
+      );
+      if (result.warning) {
+        this.output.warn(`PicoLSP: server update check warning: ${result.warning}`);
+      }
+      if (result.installed && result.version) {
+        const message = `PicoLSP: downloaded server v${result.version}; restart PicoLSP to use it.`;
+        this.logInfo(message);
+        void vscode.window.showInformationMessage(message);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.output.warn(`PicoLSP: server update check failed: ${message}`);
+    }
+  }
+
+  /** Explicit update command: refuse exact override/bundled policy, install
+   * the latest compatible patch, then restart active clients. */
+  async updateServer(): Promise<{ path: string; version: string }> {
+    const config = readWorkspaceConfig();
+    if (config.binaryPath.trim() !== "") {
+      throw new Error(
+        "cannot update server while picolsp.binaryPath is set; update the configured binary manually",
+      );
+    }
+    if (config.serverUpdatePolicy !== "patch") {
+      throw new Error(
+        "server updates are disabled by picolsp.serverUpdatePolicy = bundled",
+      );
+    }
+    const target = hostTarget(process.platform, process.arch);
+    if (!target) {
+      throw new Error(
+        `unsupported platform ${process.platform}-${process.arch} for PicoLSP server updates`,
+      );
+    }
+    const result = await updateLatestServerRelease(
+      this.context.globalStorageUri.fsPath,
+      target,
+      this.serverUpdateDeps,
+    );
+    this.logInfo(`PicoLSP server updated to v${result.version}`);
+    void vscode.window.showInformationMessage(
+      `PicoLSP: server updated to v${result.version}; restarting language server.`,
+    );
+    await this.restart();
+    return { path: result.path, version: result.version };
+  }
+
   versionInfoLines(): string[] {
     const init = this.client?.initializeResult as InitializeResult | undefined;
     const serverVersion =
@@ -592,10 +675,13 @@ export class PicolspClientManager {
       this.resolution?.versionInfo?.pico8Version ??
       TARGET_PICO8_VERSION;
     const advertised = this.compatibility?.budgetVersions ?? [];
+    const config = readWorkspaceConfig();
     return [
       `PicoLSP extension version: ${EXTENSION_VERSION}`,
+      `Compatible server series: ${COMPATIBLE_SERVER_SERIES}`,
+      `Server update policy: ${config.serverUpdatePolicy}`,
       `Minimum server version: ${MIN_SERVER_VERSION}`,
-      `Pinned server version: ${PINNED_SERVER_VERSION}`,
+      `Pinned baseline server version: ${PINNED_SERVER_VERSION}`,
       `Server binary: ${this.resolution?.path ?? "not found"} (${this.resolution?.source ?? "none"})`,
       `Server version: ${serverVersion}`,
       `Target PICO-8 version: ${pico8Version}`,

@@ -1,6 +1,7 @@
 export const EXTENSION_VERSION = "0.6.0";
 export const MIN_SERVER_VERSION = "0.6.0";
 export const PINNED_SERVER_VERSION = "0.6.0";
+export const COMPATIBLE_SERVER_SERIES = "0.6";
 export const SUPPORTED_BUDGET_PROTOCOL_VERSIONS = [1];
 export const TARGET_PICO8_VERSION = "0.2.7";
 export const DEFAULT_WARNING_THRESHOLD = 90;
@@ -57,9 +58,11 @@ export interface PicoLspServerSettings {
 }
 
 export type TraceLevel = "off" | "messages" | "verbose";
+export type ServerUpdatePolicy = "patch" | "bundled";
 
 export interface NormalizedExtensionConfig {
   binaryPath: string;
+  serverUpdatePolicy: ServerUpdatePolicy;
   attachToLua: boolean;
   smartEnter: boolean;
   trace: TraceLevel;
@@ -68,6 +71,7 @@ export interface NormalizedExtensionConfig {
 
 export interface RawPicoLspConfig {
   binaryPath?: unknown;
+  serverUpdatePolicy?: unknown;
   files?: { standaloneLuaGlobs?: unknown; attachToLua?: unknown };
   smartEnter?: { enabled?: unknown };
   workspace?: { exclude?: unknown };
@@ -205,6 +209,7 @@ function lintOptionsValue(value: unknown): Record<string, unknown> {
 export function defaultConfig(): NormalizedExtensionConfig {
   return {
     binaryPath: "",
+    serverUpdatePolicy: "patch",
     attachToLua: true,
     smartEnter: true,
     trace: "off",
@@ -228,6 +233,7 @@ export function readSettingsFromGetter(
 ): NormalizedExtensionConfig {
   return normalizeConfig({
     binaryPath: get("binaryPath", ""),
+    serverUpdatePolicy: get("serverUpdatePolicy", "patch"),
     files: {
       standaloneLuaGlobs: get("files.standaloneLuaGlobs", []),
       attachToLua: get("files.attachToLua", true),
@@ -279,6 +285,8 @@ export function normalizeConfig(raw: RawPicoLspConfig | undefined): NormalizedEx
   const smartEnter = raw.smartEnter ?? {};
   return {
     binaryPath,
+    serverUpdatePolicy:
+      raw.serverUpdatePolicy === "bundled" ? "bundled" : "patch",
     attachToLua: boolValue(files.attachToLua, true),
     smartEnter: boolValue(smartEnter.enabled, true),
     trace: traceValue(trace.server),
@@ -635,6 +643,36 @@ export function compareVersions(a: unknown, b: unknown): number | undefined {
 export function versionAtLeast(version: unknown, minimum: unknown): boolean | undefined {
   const cmp = compareVersions(version, minimum);
   return cmp === undefined ? undefined : cmp >= 0;
+}
+
+/** Return `MAJOR.MINOR` for a parseable version. */
+export function versionSeries(raw: unknown): string | undefined {
+  const parsed = parseSemver(raw);
+  if (!parsed) {
+    return undefined;
+  }
+  return `${parsed.major}.${parsed.minor}`;
+}
+
+/** True when declared compatible series matches both version constants. */
+export function compatibleSeriesValid(): boolean {
+  return (
+    /^\d+\.\d+$/.test(COMPATIBLE_SERVER_SERIES) &&
+    versionSeries(MIN_SERVER_VERSION) === COMPATIBLE_SERVER_SERIES &&
+    versionSeries(PINNED_SERVER_VERSION) === COMPATIBLE_SERVER_SERIES
+  );
+}
+
+/** Stable same-series SemVer patch eligible for automatic selection. */
+export function serverVersionEligible(version: unknown): boolean {
+  const parsed = parseSemver(version);
+  if (!parsed || parsed.prerelease !== undefined) {
+    return false;
+  }
+  return (
+    versionSeries(version) === COMPATIBLE_SERVER_SERIES &&
+    versionAtLeast(parsed, MIN_SERVER_VERSION) === true
+  );
 }
 
 export function highestCommonProtocolVersion(

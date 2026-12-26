@@ -126,3 +126,67 @@ describe("binary resolution", () => {
     expect(info.serverVersion).toBe("0.6.0");
   });
 });
+
+describe("Phase 13 cached server resolution", () => {
+  it("prefers verified compatible cached patch unless policy bundled or override is set", () => {
+    const dir = tempDir();
+    const storage = path.join(dir, "storage");
+    const cachedDir = path.join(storage, "servers", "0.6.1");
+    fs.mkdirSync(cachedDir, { recursive: true });
+    const cached = path.join(cachedDir, "picolsp");
+    makeExecutable(cached);
+    const bundledDir = path.join(dir, "bin", "linux-x64");
+    fs.mkdirSync(bundledDir, { recursive: true });
+    const bundled = path.join(bundledDir, "picolsp");
+    makeExecutable(bundled);
+    const deps = {
+      runVersionSync: (binaryPath: string) =>
+        binaryPath === cached
+          ? '{"schemaVersion":1,"serverVersion":"0.6.1","pico8Version":"0.2.7","budgetProtocolVersions":[1]}'
+          : '{"schemaVersion":1,"serverVersion":"0.6.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}',
+    };
+    const patched = resolveBinary(
+      {
+        binaryPath: "",
+        extensionPath: dir,
+        platform: "linux",
+        arch: "x64",
+        cacheRoot: storage,
+        serverUpdatePolicy: "patch",
+      },
+      deps,
+    );
+    expect(patched.source).toBe("cache");
+    expect(patched.path).toBe(cached);
+    expect(patched.versionInfo?.serverVersion).toBe("0.6.1");
+
+    const bundledResolution = resolveBinary(
+      {
+        binaryPath: "",
+        extensionPath: dir,
+        platform: "linux",
+        arch: "x64",
+        cacheRoot: storage,
+        serverUpdatePolicy: "bundled",
+      },
+      deps,
+    );
+    expect(bundledResolution.source).toBe("bundled");
+    expect(bundledResolution.path).toBe(bundled);
+    expect(bundledResolution.versionInfo?.serverVersion).toBe("0.6.0");
+
+    const override = resolveBinary(
+      {
+        binaryPath: cached,
+        extensionPath: dir,
+        platform: "linux",
+        arch: "x64",
+        cacheRoot: storage,
+        serverUpdatePolicy: "bundled",
+      },
+      deps,
+    );
+    expect(override.source).toBe("override");
+    expect(override.path).toBe(cached);
+  });
+});

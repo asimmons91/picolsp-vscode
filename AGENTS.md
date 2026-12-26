@@ -11,9 +11,12 @@
   `client.ts` language-client lifecycle/negotiation/settings middleware,
   `settings.ts` defaults/validation/version constants, `smartEnter.ts` local
   PICO-8 Enter classifier/response validation, `binary.ts`
-  bundled/binaryPath resolution/version checks, `status.ts` snapshot store and
-  compact status text, `breakdown.ts` Markdown rendering), `src/test/` (vitest
-  unit tests), `tests/integration/` (VS Code extension-host smoke test),
+  override/cached/bundled resolution/version checks, `serverUpdate.ts` Phase
+  13 GitHub Releases discovery/verified download/cache/retention/background
+  update lifecycle, `archive.ts` Node-only archive extraction, `status.ts`
+  snapshot store and compact status text, `breakdown.ts` Markdown rendering),
+  `src/test/` (vitest unit tests), `tests/integration/` (VS Code extension-host
+  smoke test),
   `scripts/` (download/packaging/archive/server-release/verify tooling),
   `syntaxes/pico8.tmLanguage.json`, `language-configuration.json`,
   `package.json`, `esbuild.mjs`, `vitest.config.ts`, `mise.toml`,
@@ -21,10 +24,11 @@
   and `README.md`/`CHANGELOG.md`.
 - Current extension/server compatibility constants live in `src/settings.ts`:
   `EXTENSION_VERSION` (`0.6.0`), `MIN_SERVER_VERSION` (`0.6.0`),
-  `PINNED_SERVER_VERSION` (`0.6.0`), `SUPPORTED_BUDGET_PROTOCOL_VERSIONS`
-  (`[1]`), and `TARGET_PICO8_VERSION` (`0.2.7`). Release tags are `vX.Y.Z`
-  and the release workflow requires the tag to match both `package.json`
-  `version` and `EXTENSION_VERSION`; it bundles the pinned server version.
+  `PINNED_SERVER_VERSION` (`0.6.0`), `COMPATIBLE_SERVER_SERIES` (`0.6`),
+  `SUPPORTED_BUDGET_PROTOCOL_VERSIONS` (`[1]`), and `TARGET_PICO8_VERSION`
+  (`0.2.7`). Release tags are `vX.Y.Z` and the release workflow requires the
+  tag to match both `package.json` `version` and `EXTENSION_VERSION`; it
+  bundles the pinned server baseline.
 - `mise.toml` pins Node `24.24.0` and defines tasks `test` (`npm test` =
   typecheck + esbuild + vitest), `download-test-servers`, `integration`
   (`npm run test:integration`), and `package` (`npm run package:targets &&
@@ -67,6 +71,9 @@
     glyph constants; VS Code requirements are language-scoped manifest/
     `language-configuration.json`/test/docs changes with no runtime TypeScript
     source changes (§7.2/§7.3).
+  - `docs/specs/PHASE_13.md` — automatic same-series server bugfix updates:
+    runtime downloader/cache, `picolsp.serverUpdatePolicy`, update command,
+    verification/fallback/retention, and tests (§2 OD-1..OD-10, §7).
   - `docs/PROTOCOL.md` — optional custom budget protocol v1 and capability
     negotiation (`picolsp/budget`, `picolsp.getBudget`).
   - `docs/specs/{formatting,linting,config}.md` and
@@ -102,19 +109,36 @@
   `PINNED_SERVER_VERSION`, and `SUPPORTED_BUDGET_PROTOCOL_VERSIONS` only with
   server compatibility/pinning changes. Use Semantic Versioning and Keep a
   Changelog.
-- **Binary resolution/packaging contract:** resolution order is validated
-  `picolsp.binaryPath` → bundled `bin/<target>/picolsp[.exe]` matching
-  `process.platform`/`process.arch` → clear error notification (VS Code does
-  not download binaries at runtime). Packaging downloads/checksum-verifies
-  released server archives and fails closed on missing/mismatched entries;
-  package verification must inspect each VSIX and run `version --json` on the
-  host target. Do not weaken checksum/verification or commit generated
-  `bin/`, `dist/`, `artifacts/`, or VSIX files.
+- **Binary resolution/packaging contract (Phase 13):** resolution order is
+  validated `picolsp.binaryPath` exact override → highest verified cached
+  compatible `0.6.x` patch under `globalStorageUri/servers/<version>/` when
+  `picolsp.serverUpdatePolicy = "patch"` (default) → bundled
+  `bin/<target>/picolsp[.exe]` matching `process.platform`/`process.arch` →
+  clear error notification. The plugin declares `COMPATIBLE_SERVER_SERIES`
+  (`0.6`, validated against `MIN_SERVER_VERSION`/`PINNED_SERVER_VERSION`);
+  latest stable same-series patch `>= MIN_SERVER_VERSION` is discovered from
+  the public GitHub Releases API with 24h metadata cache and no stored auth
+  token; feature/minor (`0.7.x`) or major releases require a new extension
+  release updating the series. Runtime downloads use HTTPS release assets +
+  `checksums.txt` SHA-256 + safe Node-only archive extraction + extracted
+  binary `version --json` validation, fail closed on missing/mismatched
+  entries, skip incomplete candidates/baseline fallback, use atomic
+  locks/staging/renames, retain active/baseline/one previous patch, and never
+  block activation; one background check per activation downloads newer
+  patches for next-start activation and `PicoLSP: Update Server` installs and
+  restarts clients immediately. `serverUpdatePolicy = "bundled"` disables
+  runtime checks/downloads; `binaryPath` remains exact and refuses update
+  command. Packaging still downloads/checksum-verifies released server
+  archives for the bundled baseline and fails closed; package verification
+  must inspect each VSIX and run `version --json` on the host target. Do not
+  weaken checksum/verification or commit generated `bin/`, `dist/`,
+  `artifacts/`, or VSIX files.
 - **Settings/config contract:** keep `package.json` `configuration` schemas,
   defaults, and scopes aligned with `README.md` and `src/settings.ts`
   validation. Extension-only keys (`picolsp.binaryPath`,
-  `picolsp.files.attachToLua`, `picolsp.smartEnter.enabled`,
-  `picolsp.trace.server`) are never sent to the server as server settings;
+  `picolsp.serverUpdatePolicy`, `picolsp.files.attachToLua`,
+  `picolsp.smartEnter.enabled`, `picolsp.trace.server`) are never sent to the
+  server as server settings;
   `workspace/configuration` returns only explicitly
   configured server values so `.picolsp.json` remains the repo-shared config
   and precedence remains built-in defaults < `.picolsp.json` < editor/user
