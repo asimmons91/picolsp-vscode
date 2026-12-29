@@ -2,7 +2,7 @@
   "name": "picolsp",
   "displayName": "PicoLSP",
   "description": "PICO-8 Lua language support powered by the PicoLSP language server.",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "publisher": "asimmons91",
   "license": "MIT",
   "repository": {
@@ -182,7 +182,7 @@
           ],
           "default": "patch",
           "scope": "window",
-          "description": "Server update policy for compatible 0.6.x bugfix releases: patch checks/downloads the latest verified patch into extension storage and falls back to the bundled server offline; bundled disables runtime checks/downloads and always uses the bundled server."
+          "description": "Server update policy for compatible 0.7.x bugfix releases: patch checks/downloads the latest verified patch into extension storage and falls back to the bundled server offline; bundled disables runtime checks/downloads and always uses the bundled server."
         },
         "picolsp.files.standaloneLuaGlobs": {
           "type": "array",

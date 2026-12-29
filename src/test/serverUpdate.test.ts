@@ -73,39 +73,39 @@ describe("Phase 13 release selection", () => {
     expect(hostTarget("darwin", "x64")).toEqual({ goos: "darwin", goarch: "amd64" });
     expect(hostTarget("freebsd", "x64")).toBeUndefined();
     expect(hostTarget("linux", "ia32")).toBeUndefined();
-    expect(serverAssetName("0.6.1", "linux", "amd64")).toBe(
-      "picolsp_0.6.1_linux_amd64.tar.gz",
+    expect(serverAssetName("0.7.1", "linux", "amd64")).toBe(
+      "picolsp_0.7.1_linux_amd64.tar.gz",
     );
-    expect(serverAssetName("0.6.1", "windows", "arm64")).toBe(
-      "picolsp_0.6.1_windows_arm64.zip",
+    expect(serverAssetName("0.7.1", "windows", "arm64")).toBe(
+      "picolsp_0.7.1_windows_arm64.zip",
     );
-    expect(serverAssetName("0.6.1-rc.1", "linux", "amd64")).toBeUndefined();
-    expect(serverAssetName("0.6.1", "freebsd", "amd64")).toBeUndefined();
-    expect(parseReleaseTag("v0.6.10")).toBe("0.6.10");
-    expect(parseReleaseTag("v01.6.1")).toBeUndefined();
-    expect(parseReleaseTag("0.6.1")).toBeUndefined();
-    expect(parseReleaseTag("v0.6.1-rc.1")).toBeUndefined();
+    expect(serverAssetName("0.7.1-rc.1", "linux", "amd64")).toBeUndefined();
+    expect(serverAssetName("0.7.1", "freebsd", "amd64")).toBeUndefined();
+    expect(parseReleaseTag("v0.7.10")).toBe("0.7.10");
+    expect(parseReleaseTag("v01.7.1")).toBeUndefined();
+    expect(parseReleaseTag("0.7.1")).toBeUndefined();
+    expect(parseReleaseTag("v0.7.1-rc.1")).toBeUndefined();
 
     const releases = normalizeReleases([
-      apiRelease("0.6.0"),
-      apiRelease("0.6.1"),
-      apiRelease("0.6.1"),
-      apiRelease("0.6.2"),
-      apiRelease("0.6.10"),
-      apiRelease("0.6.11", { assets: [{ name: "checksums.txt" }] }),
-      apiRelease("0.6.3-rc.1", { prerelease: true }),
-      apiRelease("0.6.4", { draft: true }),
       apiRelease("0.7.0"),
+      apiRelease("0.7.1"),
+      apiRelease("0.7.1"),
+      apiRelease("0.7.2"),
+      apiRelease("0.7.10"),
+      apiRelease("0.7.11", { assets: [{ name: "checksums.txt" }] }),
+      apiRelease("0.7.3-rc.1", { prerelease: true }),
+      apiRelease("0.7.4", { draft: true }),
+      apiRelease("0.8.0"),
       apiRelease("1.0.0"),
       apiRelease("0.5.99"),
       { tag_name: "not-semver" },
     ]);
     expect(releases).toBeDefined();
     expect(selectReleaseCandidates(releases ?? [], linuxAmd64)).toEqual([
-      "0.6.10",
-      "0.6.2",
-      "0.6.1",
-      "0.6.0",
+      "0.7.10",
+      "0.7.2",
+      "0.7.1",
+      "0.7.0",
     ]);
     expect(normalizeReleases({})).toBeUndefined();
   });
@@ -113,9 +113,9 @@ describe("Phase 13 release selection", () => {
   it("parses checksum lines", () => {
     const hash = "a".repeat(64);
     const parsed = parseChecksums(
-      `${hash}  picolsp_0.6.1_linux_amd64.tar.gz\r\n${"B".repeat(64)} checksums.txt\nbad\n`,
+      `${hash}  picolsp_0.7.1_linux_amd64.tar.gz\r\n${"B".repeat(64)} checksums.txt\nbad\n`,
     );
-    expect(parsed.get("picolsp_0.6.1_linux_amd64.tar.gz")).toBe(hash);
+    expect(parsed.get("picolsp_0.7.1_linux_amd64.tar.gz")).toBe(hash);
     expect(parsed.get("checksums.txt")).toBe("b".repeat(64));
     expect(parsed.get("bad")).toBeUndefined();
   });
@@ -127,7 +127,7 @@ describe("Phase 13 discovery metadata cache", () => {
     let now = 1000;
     let calls = 0;
     let fail = false;
-    let body: unknown = [apiRelease("0.6.1")];
+    let body: unknown = [apiRelease("0.7.1")];
     const deps: ServerUpdateDeps = {
       now: () => now,
       fetch: (async () => {
@@ -139,7 +139,7 @@ describe("Phase 13 discovery metadata cache", () => {
       }) as typeof fetch,
     };
     const first = await discoverReleases(storage, deps);
-    expect(first.releases.map((release) => release.tagName)).toEqual(["v0.6.1"]);
+    expect(first.releases.map((release) => release.tagName)).toEqual(["v0.7.1"]);
     expect(calls).toBe(1);
     expect(fs.existsSync(metadataCachePath(storage))).toBe(true);
     now = 1000 + METADATA_TTL_MS;
@@ -149,7 +149,7 @@ describe("Phase 13 discovery metadata cache", () => {
     fail = true;
     const stale = await discoverReleases(storage, deps);
     expect(calls).toBe(2);
-    expect(stale.releases.map((release) => release.tagName)).toEqual(["v0.6.1"]);
+    expect(stale.releases.map((release) => release.tagName)).toEqual(["v0.7.1"]);
     expect(stale.warning).toContain("offline");
     fs.rmSync(metadataCachePath(storage));
     await expect(discoverReleases(storage, deps)).rejects.toThrow("offline");
@@ -164,10 +164,10 @@ describe("Phase 13 discovery metadata cache", () => {
     const storage = tempDir();
     const deps: ServerUpdateDeps = {
       fetch: (async () =>
-        jsonResponse([apiRelease("0.6.0"), apiRelease("0.6.1"), apiRelease("0.7.0")])) as typeof fetch,
+        jsonResponse([apiRelease("0.7.0"), apiRelease("0.7.1"), apiRelease("0.8.0")])) as typeof fetch,
     };
     const result = await latestServerCandidates(storage, linuxAmd64, deps);
-    expect(result.candidates).toEqual(["0.6.1", "0.6.0"]);
+    expect(result.candidates).toEqual(["0.7.1", "0.7.0"]);
   });
 });
 
@@ -203,7 +203,7 @@ describe("Phase 13 install/update/check lifecycle", () => {
       extractArchive: (archivePath, destination) => {
         fs.mkdirSync(destination, { recursive: true });
         const version =
-          /\/picolsp_(\d+\.\d+\.\d+)_/.exec(archivePath)?.[1] ?? "0.6.1";
+          /\/picolsp_(\d+\.\d+\.\d+)_/.exec(archivePath)?.[1] ?? "0.7.1";
         fs.writeFileSync(path.join(destination, "picolsp"), version);
         fs.chmodSync(path.join(destination, "picolsp"), 0o755);
       },
@@ -218,7 +218,7 @@ describe("Phase 13 install/update/check lifecycle", () => {
           return versionJson(options.versionByServer?.[content] ?? content);
         }
         const match = /(?:^|\/)servers\/([^/]+)\//.exec(binaryPath);
-        const version = match?.[1] ?? "0.6.1";
+        const version = match?.[1] ?? "0.7.1";
         return versionJson(options.versionByServer?.[version] ?? version);
       },
       now: () => 1000,
@@ -227,38 +227,38 @@ describe("Phase 13 install/update/check lifecycle", () => {
 
   it("skips incomplete newest candidates and verifies installed version JSON", async () => {
     const storage = tempDir();
-    const archive061 = Buffer.from("archive-0.6.1");
-    const archive062 = Buffer.from("archive-0.6.2");
+    const archive061 = Buffer.from("archive-0.7.1");
+    const archive062 = Buffer.from("archive-0.7.2");
     const deps = fixtureDeps(storage, {
-      releases: [apiRelease("0.6.2"), apiRelease("0.6.1")],
+      releases: [apiRelease("0.7.2"), apiRelease("0.7.1")],
       checksumsByVersion: {
-        "0.6.1": `${sha256(archive061)}  picolsp_0.6.1_linux_amd64.tar.gz\n`,
-        "0.6.2": `${sha256(archive062)}  other.tar.gz\n`,
+        "0.7.1": `${sha256(archive061)}  picolsp_0.7.1_linux_amd64.tar.gz\n`,
+        "0.7.2": `${sha256(archive062)}  other.tar.gz\n`,
       },
       archivesByVersion: {
-        "0.6.1": archive061,
-        "0.6.2": archive062,
+        "0.7.1": archive061,
+        "0.7.2": archive062,
       },
-      versionByServer: { "0.6.1": "0.6.1", "0.6.2": "0.6.2" },
+      versionByServer: { "0.7.1": "0.7.1", "0.7.2": "0.7.2" },
     });
-    deps.runVersionSync = () => versionJson("0.6.1");
+    deps.runVersionSync = () => versionJson("0.7.1");
     const installed = await updateLatestServerRelease(storage, linuxAmd64, deps);
-    expect(installed.version).toBe("0.6.1");
-    expect(installed.path).toBe(cachedServerBinaryPath(storage, "0.6.1", "linux"));
-    expect(fs.existsSync(cachedServerBinaryPath(storage, "0.6.2", "linux"))).toBe(false);
-    expect(fs.readFileSync(installed.path, "utf8")).toBe("0.6.1");
+    expect(installed.version).toBe("0.7.1");
+    expect(installed.path).toBe(cachedServerBinaryPath(storage, "0.7.1", "linux"));
+    expect(fs.existsSync(cachedServerBinaryPath(storage, "0.7.2", "linux"))).toBe(false);
+    expect(fs.readFileSync(installed.path, "utf8")).toBe("0.7.1");
   });
 
   it("fails closed on checksum mismatch and extracted version mismatch", async () => {
     const storage = tempDir();
-    const archive = Buffer.from("archive-0.6.1");
-    const goodChecksums = `${sha256(archive)}  picolsp_0.6.1_linux_amd64.tar.gz\n`;
-    const badChecksums = `${"0".repeat(64)}  picolsp_0.6.1_linux_amd64.tar.gz\n`;
+    const archive = Buffer.from("archive-0.7.1");
+    const goodChecksums = `${sha256(archive)}  picolsp_0.7.1_linux_amd64.tar.gz\n`;
+    const badChecksums = `${"0".repeat(64)}  picolsp_0.7.1_linux_amd64.tar.gz\n`;
     const baseDeps = fixtureDeps(storage, {
-      releases: [apiRelease("0.6.1")],
-      checksumsByVersion: { "0.6.1": goodChecksums },
-      archivesByVersion: { "0.6.1": archive },
-      versionByServer: { "0.6.1": "0.6.1" },
+      releases: [apiRelease("0.7.1")],
+      checksumsByVersion: { "0.7.1": goodChecksums },
+      archivesByVersion: { "0.7.1": archive },
+      versionByServer: { "0.7.1": "0.7.1" },
     });
     const badChecksumDeps = {
       ...baseDeps,
@@ -271,34 +271,34 @@ describe("Phase 13 install/update/check lifecycle", () => {
       }) as typeof fetch,
     };
     await expect(
-      installServerRelease(storage, "0.6.1", linuxAmd64, badChecksumDeps),
+      installServerRelease(storage, "0.7.1", linuxAmd64, badChecksumDeps),
     ).rejects.toThrow(/SHA-256 mismatch/);
-    expect(fs.existsSync(cachedServerBinaryPath(storage, "0.6.1", "linux"))).toBe(false);
+    expect(fs.existsSync(cachedServerBinaryPath(storage, "0.7.1", "linux"))).toBe(false);
 
     await expect(
-      installServerRelease(storage, "0.6.1", linuxAmd64, {
+      installServerRelease(storage, "0.7.1", linuxAmd64, {
         ...baseDeps,
         runVersionSync: () => versionJson("0.7.0"),
       }),
     ).rejects.toThrow(/version mismatch/);
-    expect(fs.existsSync(cachedServerBinaryPath(storage, "0.6.1", "linux"))).toBe(false);
+    expect(fs.existsSync(cachedServerBinaryPath(storage, "0.7.1", "linux"))).toBe(false);
   });
 
   it("checks background updates, reuses valid cache, and ignores corrupt cached binaries", async () => {
     const storage = tempDir();
-    const archive061 = Buffer.from("archive-0.6.1");
-    const archive062 = Buffer.from("archive-0.6.2");
+    const archive061 = Buffer.from("archive-0.7.1");
+    const archive062 = Buffer.from("archive-0.7.2");
     const deps = fixtureDeps(storage, {
-      releases: [apiRelease("0.6.2"), apiRelease("0.6.1")],
+      releases: [apiRelease("0.7.2"), apiRelease("0.7.1")],
       checksumsByVersion: {
-        "0.6.1": `${sha256(archive061)}  picolsp_0.6.1_linux_amd64.tar.gz\n`,
-        "0.6.2": `${sha256(archive062)}  picolsp_0.6.2_linux_amd64.tar.gz\n`,
+        "0.7.1": `${sha256(archive061)}  picolsp_0.7.1_linux_amd64.tar.gz\n`,
+        "0.7.2": `${sha256(archive062)}  picolsp_0.7.2_linux_amd64.tar.gz\n`,
       },
-      archivesByVersion: { "0.6.1": archive061, "0.6.2": archive062 },
-      versionByServer: { "0.6.1": "0.6.1", "0.6.2": "0.6.2" },
+      archivesByVersion: { "0.7.1": archive061, "0.7.2": archive062 },
+      versionByServer: { "0.7.1": "0.7.1", "0.7.2": "0.7.2" },
     });
     // Pre-seed a previous patch and older series cache to verify retention.
-    for (const version of ["0.6.1", "0.6.0", "0.3.0"]) {
+    for (const version of ["0.7.1", "0.7.0", "0.3.0"]) {
       const dir = path.join(storage, "servers", version);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, "picolsp"), "binary");
@@ -306,31 +306,31 @@ describe("Phase 13 install/update/check lifecycle", () => {
     }
     const first = await checkLatestServerPatch(storage, linuxAmd64, deps);
     expect(first.installed).toBe(true);
-    expect(first.version).toBe("0.6.2");
-    expect(fs.existsSync(path.join(storage, "servers", "0.6.1", "picolsp"))).toBe(true);
-    expect(fs.existsSync(path.join(storage, "servers", "0.6.0", "picolsp"))).toBe(true);
+    expect(first.version).toBe("0.7.2");
+    expect(fs.existsSync(path.join(storage, "servers", "0.7.1", "picolsp"))).toBe(true);
+    expect(fs.existsSync(path.join(storage, "servers", "0.7.0", "picolsp"))).toBe(true);
     expect(fs.existsSync(path.join(storage, "servers", "0.3.0", "picolsp"))).toBe(false);
     const second = await checkLatestServerPatch(storage, linuxAmd64, deps);
     expect(second.installed).toBe(false);
-    expect(second.version).toBe("0.6.2");
+    expect(second.version).toBe("0.7.2");
 
     // Corrupt highest cached version is ignored by sync resolution.
-    const corruptDir = path.join(storage, "servers", "0.6.3");
+    const corruptDir = path.join(storage, "servers", "0.7.3");
     fs.mkdirSync(corruptDir, { recursive: true });
     fs.writeFileSync(path.join(corruptDir, "picolsp"), "corrupt");
     fs.chmodSync(path.join(corruptDir, "picolsp"), 0o755);
     const cached = findCachedCompatibleServer(storage, {
       platform: "linux",
       runVersionSync: (binaryPath) => {
-        if (binaryPath.includes("0.6.3")) {
+        if (binaryPath.includes("0.7.3")) {
           throw new Error("bad cached binary");
         }
-        const version = /servers\/([^/]+)\//.exec(binaryPath)?.[1] ?? "0.6.0";
+        const version = /servers\/([^/]+)\//.exec(binaryPath)?.[1] ?? "0.7.0";
         return versionJson(version);
       },
     });
-    expect(cached?.version).toBe("0.6.2");
-    expect(cached?.path).toBe(cachedServerBinaryPath(storage, "0.6.2", "linux"));
+    expect(cached?.version).toBe("0.7.2");
+    expect(cached?.path).toBe(cachedServerBinaryPath(storage, "0.7.2", "linux"));
   });
 });
 
@@ -341,7 +341,7 @@ describe("Phase 13 pagination", () => {
       1: Array.from({ length: 100 }, (_, index) => ({
         tag_name: `malformed-${index}`,
       })),
-      2: [apiRelease("0.6.2")],
+      2: [apiRelease("0.7.2")],
     };
     const calls: number[] = [];
     const deps: ServerUpdateDeps = {
@@ -354,6 +354,6 @@ describe("Phase 13 pagination", () => {
     };
     const result = await latestServerCandidates(storage, linuxAmd64, deps);
     expect(calls).toEqual([1, 2]);
-    expect(result.candidates).toEqual(["0.6.2"]);
+    expect(result.candidates).toEqual(["0.7.2"]);
   });
 });

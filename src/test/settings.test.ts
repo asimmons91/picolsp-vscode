@@ -384,23 +384,23 @@ describe("version checks", () => {
       fs.readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"),
     ) as { version: string };
     expect(packageJson.version).toBe(EXTENSION_VERSION);
-    expect(EXTENSION_VERSION).toBe("0.6.1");
-    expect(MIN_SERVER_VERSION).toBe("0.6.0");
-    expect(PINNED_SERVER_VERSION).toBe("0.6.0");
-    expect(COMPATIBLE_SERVER_SERIES).toBe("0.6");
+    expect(EXTENSION_VERSION).toBe("0.7.0");
+    expect(MIN_SERVER_VERSION).toBe("0.7.0");
+    expect(PINNED_SERVER_VERSION).toBe("0.7.0");
+    expect(COMPATIBLE_SERVER_SERIES).toBe("0.7");
     expect(compatibleSeriesValid()).toBe(true);
   });
 
   it("validates compatible same-series stable patches", () => {
-    expect(versionSeries("0.6.1")).toBe("0.6");
+    expect(versionSeries("0.7.1")).toBe("0.7");
     expect(versionSeries("bad")).toBeUndefined();
-    expect(serverVersionEligible("0.6.0")).toBe(true);
-    expect(serverVersionEligible("0.6.1")).toBe(true);
-    expect(serverVersionEligible("0.6.10")).toBe(true);
+    expect(serverVersionEligible("0.7.0")).toBe(true);
+    expect(serverVersionEligible("0.7.1")).toBe(true);
+    expect(serverVersionEligible("0.7.10")).toBe(true);
     expect(serverVersionEligible("0.5.9")).toBe(false);
-    expect(serverVersionEligible("0.7.0")).toBe(false);
+    expect(serverVersionEligible("0.8.0")).toBe(false);
     expect(serverVersionEligible("1.0.0")).toBe(false);
-    expect(serverVersionEligible("0.6.1-rc.1")).toBe(false);
+    expect(serverVersionEligible("0.7.1-rc.1")).toBe(false);
     expect(serverVersionEligible("dev")).toBe(false);
   });
 
@@ -421,7 +421,7 @@ describe("version checks", () => {
     expect(compareVersions("0.5.0-rc.1", "0.5.0-rc.2")).toBe(-1);
     expect(compareVersions("bad", "1.0.0")).toBeUndefined();
     expect(versionAtLeast("0.5.0", MIN_SERVER_VERSION)).toBe(false);
-    expect(versionAtLeast("0.6.0", MIN_SERVER_VERSION)).toBe(true);
+    expect(versionAtLeast("0.7.0", MIN_SERVER_VERSION)).toBe(true);
     expect(versionAtLeast("0.4.9", MIN_SERVER_VERSION)).toBe(false);
     expect(versionAtLeast("dev", MIN_SERVER_VERSION)).toBeUndefined();
     expect(
@@ -438,14 +438,14 @@ describe("version checks", () => {
 
     let result = evaluateServerCompatibility(
       {
-        serverInfo: { name: "picolsp", version: "0.6.0" },
+        serverInfo: { name: "picolsp", version: "0.7.0" },
         capabilities: { experimental: { picolsp: { budget: { versions: [1] } } } },
       },
       config,
       notify,
     );
     expect(result).toMatchObject({
-      serverVersion: "0.6.0",
+      serverVersion: "0.7.0",
       customEnabled: true,
       protocolVersion: 1,
       reason: "negotiated",
@@ -475,14 +475,14 @@ describe("version checks", () => {
     expect(result).toMatchObject({ customEnabled: false, reason: "server-too-old" });
     expect(notifications[0].level).toBe("error");
     expect(notifications[0].message).toContain("0.4.0");
-    expect(notifications[0].message).toContain("0.6.0");
-    expect(notifications[0].message).toContain("VS Code extension 0.6.1");
+    expect(notifications[0].message).toContain("0.7.0");
+    expect(notifications[0].message).toContain("VS Code extension 0.7.0");
     expect(notifications[0].message).toContain("standard LSP features remain available");
 
     notifications.length = 0;
     result = evaluateServerCompatibility(
       {
-        serverInfo: { version: "0.6.0" },
+        serverInfo: { version: "0.7.0" },
         capabilities: { experimental: { picolsp: { budget: { versions: [2] } } } },
       },
       config,
@@ -491,7 +491,7 @@ describe("version checks", () => {
     expect(result).toMatchObject({ customEnabled: false, reason: "no-common-protocol" });
     expect(notifications[0].level).toBe("error");
     expect(notifications[0].message).toContain("no common budget protocol version");
-    expect(notifications[0].message).toContain("0.6.0");
+    expect(notifications[0].message).toContain("0.7.0");
     expect(notifications[0].message).toContain("standard LSP features remain available");
 
     notifications.length = 0;
@@ -510,12 +510,12 @@ describe("version checks", () => {
     });
     expect(notifications[0].level).toBe("warning");
     expect(notifications[0].message).toContain("could not determine server version");
-    expect(notifications[0].message).toContain("Extension 0.6.1 requires server >= 0.6.0");
+    expect(notifications[0].message).toContain("Extension 0.7.0 requires server >= 0.7.0");
 
     notifications.length = 0;
     result = evaluateServerCompatibility(
       {
-        serverInfo: { version: "0.6.0" },
+        serverInfo: { version: "0.7.0" },
         capabilities: {},
       },
       config,
@@ -530,7 +530,7 @@ describe("version checks", () => {
     });
     result = evaluateServerCompatibility(
       {
-        serverInfo: { version: "0.6.0" },
+        serverInfo: { version: "0.7.0" },
         capabilities: { experimental: { picolsp: { budget: { versions: [2] } } } },
       },
       disabled,

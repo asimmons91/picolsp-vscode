@@ -11,7 +11,7 @@ item and Markdown breakdown.
 - VS Code **1.150+** (`engines.vscode: ^1.150.0`, pinned
   `vscode-languageclient` 12)
 - One of the platform-specific VSIXs, or a custom `picolsp.binaryPath`;
-  compatible `0.6.x` patch updates are downloaded/verified at runtime by
+  compatible `0.7.x` patch updates are downloaded/verified at runtime by
   default (network access required for updates; the bundled baseline works
   offline)
 - Supported bundled targets: `linux-x64`, `linux-arm64`, `darwin-x64`,
@@ -50,18 +50,18 @@ indentation rules.
 1. Non-empty `picolsp.binaryPath` (validated executable and version-checked at
    startup; exact user override).
 2. When `picolsp.serverUpdatePolicy = "patch"` (default), the highest verified
-   cached compatible `0.6.x` server patch under extension global storage
+   cached compatible `0.7.x` server patch under extension global storage
    (`servers/<version>/picolsp[.exe]`).
 3. Bundled `bin/<target>/picolsp[.exe]` inside the extension installation
    directory matching `process.platform`/`process.arch`.
 4. Otherwise a clear error notification with install instructions.
 
-The extension declares compatible server series `0.6` (minimum `0.6.0`,
-baseline `0.6.0`). With the default `"patch"` policy it checks the public
+The extension declares compatible server series `0.7` (minimum `0.7.0`,
+baseline `0.7.0`). With the default `"patch"` policy it checks the public
 GitHub Releases API once per activation when cached metadata is older than 24
-hours, selects the latest stable `0.6.x` patch `>= 0.6.0`, and downloads it
+hours, selects the latest stable `0.7.x` patch `>= 0.7.0`, and downloads it
 asynchronously in the background without blocking startup; newly downloaded
-patches activate on the next extension/LSP start or restart. `0.7.0`/`1.0.0`
+patches activate on the next extension/LSP start or restart. `0.8.0`/`1.0.0`
 feature/major server releases are not selected and require a new extension
 release. Set `picolsp.serverUpdatePolicy = "bundled"` to disable runtime
 checks/downloads and always use the bundled baseline. **PicoLSP: Update Server**
@@ -95,7 +95,7 @@ settings UI.
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `picolsp.binaryPath` | string | `""` | Extension-only; exact override path replacing cached/bundled server. |
-| `picolsp.serverUpdatePolicy` | patch/bundled | `patch` | Extension-only; verify/download latest compatible `0.6.x` patch in background, or `bundled` to disable runtime checks/downloads. |
+| `picolsp.serverUpdatePolicy` | patch/bundled | `patch` | Extension-only; verify/download latest compatible `0.7.x` patch in background, or `bundled` to disable runtime checks/downloads. |
 | `picolsp.files.standaloneLuaGlobs` | string[] | `[]` | Server setting. |
 | `picolsp.files.attachToLua` | boolean | `true` | Extension-only; attach plain Lua in Pico-8 project windows. |
 | `picolsp.smartEnter.enabled` | boolean | `true` | Extension-only; enable PICO-8 smart Enter for `pico8`/`pico8-lua`. |
@@ -319,7 +319,7 @@ This file contributes: <tokens> tokens, <chars> characters (occurrences: <n>)
 
 ## Version compatibility
 
-The extension requires server `MIN_SERVER_VERSION` `0.6.0` and supports
+The extension requires server `MIN_SERVER_VERSION` `0.7.0` and supports
 budget protocol versions `[1]`. On initialize it inspects
 `serverInfo.version` and the server's experimental capability:
 
@@ -333,10 +333,10 @@ budget protocol versions `[1]`. On initialize it inspects
 - Missing/unparseable `serverInfo.version`: warn once and proceed cautiously,
   enabling custom features only if capabilities negotiate.
 
-Automatic updates are limited to stable same-series `0.6.x` server patches
+Automatic updates are limited to stable same-series `0.7.x` server patches
 (background check, next-restart activation) via the default `"patch"` update
 policy described under [Binary resolution](#binary-resolution). The extension
-package itself is not self-updated; a server `0.7.0`/`1.0.0` feature or major
+package itself is not self-updated; a server `0.8.0`/`1.0.0` feature or major
 release requires a new extension release with an updated compatible series.
 `picolsp.binaryPath` remains an exact user-managed override, and
 `picolsp.serverUpdatePolicy = "bundled"` disables runtime checks/downloads.
@@ -355,17 +355,17 @@ is required:
 npm ci
 npm test                          # typecheck + esbuild + vitest unit tests
 npm run package:targets           # six targets; downloads pinned server binaries
-npm run package:targets -- --server-version 0.6.0
-npm run package:verify -- --server-version 0.6.0
+npm run package:targets -- --server-version 0.7.0
+npm run package:verify -- --server-version 0.7.0
 ```
 
 VSIXs are written to `artifacts/` as
-`picolsp-0.6.1-<target>.vsix` for `win32-x64`, `win32-arm64`,
+`picolsp-0.7.0-<target>.vsix` for `win32-x64`, `win32-arm64`,
 `linux-x64`, `linux-arm64`, `darwin-x64`, and `darwin-arm64`. Each staged
 extension contains only its matching `bin/<target>/picolsp[.exe]`. Packaging
-downloads `checksums.txt` and `picolsp_0.6.0_<goos>_<goarch>.tar.gz`
+downloads `checksums.txt` and `picolsp_0.7.0_<goos>_<goarch>.tar.gz`
 (or `.zip` on Windows) from
-`https://github.com/asimmons91/picolsp/releases/download/v0.6.0/`,
+`https://github.com/asimmons91/picolsp/releases/download/v0.7.0/`,
 verifies SHA-256 checksums, and fails closed on missing entries or mismatches.
 Generated binaries and VSIXs are ignored and not committed.
 
