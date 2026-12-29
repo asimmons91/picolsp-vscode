@@ -138,10 +138,10 @@ async function run() {
   // Version info command returns extension/server/PICO-8/protocol versions.
   const versionLines = await vscode.commands.executeCommand("picolsp.showVersionInfo");
   const versionText = Array.isArray(versionLines) ? versionLines.join("\n") : String(versionLines ?? "");
-  assert(versionText.includes("PicoLSP extension version: 0.6.1"), "version info missing extension version");
-  assert(versionText.includes("Compatible server series: 0.6"), "version info missing compatible series");
+  assert(versionText.includes("PicoLSP extension version: 0.7.0"), "version info missing extension version");
+  assert(versionText.includes("Compatible server series: 0.7"), "version info missing compatible series");
   assert(versionText.includes("Server update policy: patch"), "version info missing update policy");
-  assert(versionText.includes("Server version: 0.6.0"), "version info missing server version");
+  assert(versionText.includes("Server version: 0.7.0"), "version info missing server version");
   assert(versionText.includes("Target PICO-8 version: 0.2.7"), "version info missing target PICO-8 version");
   assert(versionText.includes("extension [1], server [1]"), "version info missing protocol versions");
 

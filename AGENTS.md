@@ -23,8 +23,8 @@
   CI/release workflows, Dependabot config, `.opencode/skills/code-review/SKILL.md`,
   and `README.md`/`CHANGELOG.md`.
 - Current extension/server compatibility constants live in `src/settings.ts`:
-  `EXTENSION_VERSION` (`0.6.1`), `MIN_SERVER_VERSION` (`0.6.0`),
-  `PINNED_SERVER_VERSION` (`0.6.0`), `COMPATIBLE_SERVER_SERIES` (`0.6`),
+  `EXTENSION_VERSION` (`0.7.0`), `MIN_SERVER_VERSION` (`0.7.0`),
+  `PINNED_SERVER_VERSION` (`0.7.0`), `COMPATIBLE_SERVER_SERIES` (`0.7`),
   `SUPPORTED_BUDGET_PROTOCOL_VERSIONS` (`[1]`), and `TARGET_PICO8_VERSION`
   (`0.2.7`). Release tags are `vX.Y.Z` and the release workflow requires the
   tag to match both `package.json` `version` and `EXTENSION_VERSION`; it
@@ -111,14 +111,14 @@
   Changelog.
 - **Binary resolution/packaging contract (Phase 13):** resolution order is
   validated `picolsp.binaryPath` exact override → highest verified cached
-  compatible `0.6.x` patch under `globalStorageUri/servers/<version>/` when
+  compatible `0.7.x` patch under `globalStorageUri/servers/<version>/` when
   `picolsp.serverUpdatePolicy = "patch"` (default) → bundled
   `bin/<target>/picolsp[.exe]` matching `process.platform`/`process.arch` →
   clear error notification. The plugin declares `COMPATIBLE_SERVER_SERIES`
-  (`0.6`, validated against `MIN_SERVER_VERSION`/`PINNED_SERVER_VERSION`);
+  (`0.7`, validated against `MIN_SERVER_VERSION`/`PINNED_SERVER_VERSION`);
   latest stable same-series patch `>= MIN_SERVER_VERSION` is discovered from
   the public GitHub Releases API with 24h metadata cache and no stored auth
-  token; feature/minor (`0.7.x`) or major releases require a new extension
+  token; feature/minor (`0.8.x`) or major releases require a new extension
   release updating the series. Runtime downloads use HTTPS release assets +
   `checksums.txt` SHA-256 + safe Node-only archive extraction + extracted
   binary `version --json` validation, fail closed on missing/mismatched

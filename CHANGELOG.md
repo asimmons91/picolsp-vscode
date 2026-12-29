@@ -8,6 +8,12 @@ for `1.0.0`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-29
+
+- Updated compatibility to PicoLSP server series `0.7` with minimum/baseline
+  server `0.7.0` for the server table self-binding and LuaCATS annotation
+  completion release; budget and editing protocol versions remain `1`.
+
 ## [0.6.1] - 2026-12-26
 
 - Added Phase 13 automatic same-series server bugfix updates: declares
@@ -75,7 +81,8 @@ for `1.0.0`.
 - Supports optional custom budget protocol snapshots with standard LSP code
   lens/diagnostics/hover fallback.
 
-[Unreleased]: https://github.com/asimmons91/picolsp-vscode/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/asimmons91/picolsp-vscode/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.7.0
 [0.6.1]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.6.1
 [0.6.0]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.6.0
 [0.5.0]: https://github.com/asimmons91/picolsp-vscode/releases/tag/v0.5.0

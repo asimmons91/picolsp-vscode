@@ -31,11 +31,11 @@ describe("binary resolution", () => {
   it("parses and validates version --json output", () => {
     expect(
       parseVersionInfo(
-        '{"schemaVersion":1,"serverVersion":"0.6.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}\n',
+        '{"schemaVersion":1,"serverVersion":"0.7.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}\n',
       ),
     ).toEqual({
       schemaVersion: 1,
-      serverVersion: "0.6.0",
+      serverVersion: "0.7.0",
       pico8Version: "0.2.7",
       budgetProtocolVersions: [1],
     });
@@ -51,12 +51,12 @@ describe("binary resolution", () => {
       { binaryPath: override, extensionPath: dir, platform: "linux", arch: "x64" },
       {
         runVersionSync: () =>
-          '{"schemaVersion":1,"serverVersion":"0.6.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}',
+          '{"schemaVersion":1,"serverVersion":"0.7.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}',
       },
     );
     expect(resolution.source).toBe("override");
     expect(resolution.path).toBe(override);
-    expect(resolution.versionInfo?.serverVersion).toBe("0.6.0");
+    expect(resolution.versionInfo?.serverVersion).toBe("0.7.0");
     expect(resolution.versionError).toBeUndefined();
   });
 
@@ -80,7 +80,7 @@ describe("binary resolution", () => {
       { binaryPath: "", extensionPath: dir, platform: "linux", arch: "x64" },
       {
         runVersionSync: () =>
-          '{"schemaVersion":1,"serverVersion":"0.6.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}',
+          '{"schemaVersion":1,"serverVersion":"0.7.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}',
       },
     );
     expect(resolution.source).toBe("bundled");
@@ -119,11 +119,11 @@ describe("binary resolution", () => {
     const script = path.join(dir, "fake-picolsp");
     fs.writeFileSync(
       script,
-      '#!/bin/sh\nprintf \'%s\\n\' \'{"schemaVersion":1,"serverVersion":"0.6.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}\'\n',
+      '#!/bin/sh\nprintf \'%s\\n\' \'{"schemaVersion":1,"serverVersion":"0.7.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}\'\n',
     );
     fs.chmodSync(script, 0o755);
     const info = inspectBinary(script);
-    expect(info.serverVersion).toBe("0.6.0");
+    expect(info.serverVersion).toBe("0.7.0");
   });
 });
 
@@ -131,7 +131,7 @@ describe("Phase 13 cached server resolution", () => {
   it("prefers verified compatible cached patch unless policy bundled or override is set", () => {
     const dir = tempDir();
     const storage = path.join(dir, "storage");
-    const cachedDir = path.join(storage, "servers", "0.6.1");
+    const cachedDir = path.join(storage, "servers", "0.7.1");
     fs.mkdirSync(cachedDir, { recursive: true });
     const cached = path.join(cachedDir, "picolsp");
     makeExecutable(cached);
@@ -142,8 +142,8 @@ describe("Phase 13 cached server resolution", () => {
     const deps = {
       runVersionSync: (binaryPath: string) =>
         binaryPath === cached
-          ? '{"schemaVersion":1,"serverVersion":"0.6.1","pico8Version":"0.2.7","budgetProtocolVersions":[1]}'
-          : '{"schemaVersion":1,"serverVersion":"0.6.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}',
+          ? '{"schemaVersion":1,"serverVersion":"0.7.1","pico8Version":"0.2.7","budgetProtocolVersions":[1]}'
+          : '{"schemaVersion":1,"serverVersion":"0.7.0","pico8Version":"0.2.7","budgetProtocolVersions":[1]}',
     };
     const patched = resolveBinary(
       {
@@ -158,7 +158,7 @@ describe("Phase 13 cached server resolution", () => {
     );
     expect(patched.source).toBe("cache");
     expect(patched.path).toBe(cached);
-    expect(patched.versionInfo?.serverVersion).toBe("0.6.1");
+    expect(patched.versionInfo?.serverVersion).toBe("0.7.1");
 
     const bundledResolution = resolveBinary(
       {
@@ -173,7 +173,7 @@ describe("Phase 13 cached server resolution", () => {
     );
     expect(bundledResolution.source).toBe("bundled");
     expect(bundledResolution.path).toBe(bundled);
-    expect(bundledResolution.versionInfo?.serverVersion).toBe("0.6.0");
+    expect(bundledResolution.versionInfo?.serverVersion).toBe("0.7.0");
 
     const override = resolveBinary(
       {
